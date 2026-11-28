@@ -74,8 +74,8 @@ self.addEventListener('push', (event) => {
   } = {
     title: 'Payvexo',
     body: 'You have a new notification',
-    icon: '/app-icon.png',
-    badge: '/app-icon.png',
+    icon: '/payvexo-p-icon-192-v2.png',
+    badge: '/payvexo-p-icon-192-v2.png',
     tag: 'general',
     data: {
       url: '/'
@@ -95,8 +95,8 @@ self.addEventListener('push', (event) => {
   
   const options: NotificationOptions = {
     body: data.body,
-    icon: data.icon || '/app-icon.png',
-    badge: data.badge || '/app-icon.png',
+    icon: data.icon || '/payvexo-p-icon-192-v2.png',
+    badge: data.badge || '/payvexo-p-icon-192-v2.png',
     tag: data.tag || 'general',
     // vibrate is supported in service workers but not in TS NotificationOptions
     data: {

@@ -229,9 +229,8 @@ npm run preview  # Preview production build
 ```
 Dues-Track/
 ├── public/
-│   ├── favicon.svg              # Custom logo
-│   ├── favicon-32x32.png
-│   ├── favicon-512x512.png
+│   ├── payvexo-p-icon-192-v2.png # Current P logo for app/notification icons
+│   ├── payvexo-p-icon-512-v2.png
 │   └── manifest.json
 ├── src/
 │   ├── assets/                  # Static assets

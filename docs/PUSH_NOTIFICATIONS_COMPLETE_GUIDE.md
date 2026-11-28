@@ -259,8 +259,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'New Notification';
   const options = {
     body: data.body || 'You have a new notification',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-72.png',
+    icon: '/payvexo-p-icon-192-v2.png',
+    badge: '/payvexo-p-icon-192-v2.png',
     tag: data.tag || 'default',
     data: { url: data.url || '/' }
   };
@@ -455,7 +455,7 @@ export default async function handler(req, res) {
   const payload = JSON.stringify({
     title,
     body,
-    icon: '/icons/icon-192.png',
+    icon: '/payvexo-p-icon-192-v2.png',
     url: url || '/',
     tag: tag || 'default',
   });
@@ -751,8 +751,8 @@ self.addEventListener('push', (event) => {
     
     const options: NotificationOptions = {
       body: data.body || 'You have a new notification',
-      icon: data.icon || '/icons/icon-192.png',
-      badge: data.badge || '/icons/icon-72.png',
+      icon: data.icon || '/payvexo-p-icon-192-v2.png',
+      badge: data.badge || '/payvexo-p-icon-192-v2.png',
       tag: data.tag || `notification-${Date.now()}`,
       data: {
         url: data.url || '/',
@@ -955,7 +955,7 @@ Always test on the platforms your users actually use.
 - [ ] All environment variables set in Vercel
 - [ ] Database table has correct RLS policies
 - [ ] Service worker registered correctly
-- [ ] Icons exist (`/icons/icon-192.png`, `/icons/icon-72.png`)
+- [ ] Icons exist (`/payvexo-p-icon-192-v2.png`, `/payvexo-p-icon-512-v2.png`)
 - [ ] Test on multiple browsers/devices
 
 ---

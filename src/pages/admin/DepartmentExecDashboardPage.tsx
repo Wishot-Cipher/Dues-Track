@@ -47,6 +47,7 @@ import { useAppNav } from '@/hooks/useAppNav';
 import { supabase } from '@/config/supabase';
 import { organizationService } from '@/services/organizationService';
 import type { MemberAdmin, OrganizationGroup } from '@/types/multiTenant';
+import AdminWeeklyActions, { type AdminActionItem } from '@/components/admin/AdminWeeklyActions';
 import HandoverButton from '@/components/handover/HandoverButton';
 
 // ── Local types ───────────────────────────────────────────────────────
@@ -108,7 +109,7 @@ function pickDeptAdmin(records: MemberAdmin[], groups: OrganizationGroup[]):
 
 export default function DepartmentExecDashboardPage() {
   const tk = useThemeTokens();
-  const { user, organization } = useMultiTenantAuth();
+  const { user, organization, hasPermission } = useMultiTenantAuth();
   const { go, orgSlug } = useAppNav();
   const navigate = useNavigate();
 
@@ -392,6 +393,32 @@ export default function DepartmentExecDashboardPage() {
         </p>
       </motion.header>
 
+      <AdminWeeklyActions
+        canCreateDue={hasPermission('can_create_payments')}
+        canReviewPayments={hasPermission('can_approve_payments')}
+        canSeeUnpaidMembers={hasPermission('can_approve_payments')}
+        canRecordExpense={hasPermission('can_manage_expenses')}
+        createDuePath={`/admin/create-payment?scope=faculty&groupId=${encodeURIComponent(dept.id)}`}
+        moreActions={[
+          {
+            label: 'Department payout account',
+            description: 'Where department dues are collected.',
+            icon: <Banknote className="w-5 h-5" />,
+            color: tk.mint,
+            path: `/admin/payout?groupId=${encodeURIComponent(dept.id)}`,
+            available: hasPermission('can_manage_settings'),
+          },
+          {
+            label: 'Upgrade to Pro',
+            description: 'Unlock online payments and analytics.',
+            icon: <Sparkles className="w-5 h-5" />,
+            color: tk.amber,
+            path: '/admin/billing',
+            available: hasPermission('can_manage_settings'),
+          },
+        ] satisfies AdminActionItem[]}
+      />
+
       {/* ── Quick stats ────────────────────────────────────────── */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -403,72 +430,6 @@ export default function DepartmentExecDashboardPage() {
         <Stat label="Members total"  value={totals.memberTotal} icon={<Users className="w-3.5 h-3.5" />}  tk={tk} color={tk.blue} />
         <Stat label="Active dues"    value={totals.duesTotal}   icon={<Receipt className="w-3.5 h-3.5" />} tk={tk} color={tk.mint} />
       </motion.div>
-
-      {/* ── Payout shortcut ──────────────────────────────────────
-          Without a payout set on this dept, the "Publish a due"
-          flow will hit the no_payout gate. Surface the entry here
-          so the dept exec lands on it BEFORE they hit the modal. */}
-      <motion.button
-        type="button"
-        onClick={() => navigate(`/${orgSlug}/admin/payout?groupId=${dept.id}`)}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.08 }}
-        className="w-full text-left rounded-2xl p-4 flex items-center gap-3 transition-all hover:-translate-y-0.5 active:scale-[0.995]"
-        style={{
-          background: tk.card,
-          border: `1px solid ${tk.cardBorder}`,
-          boxShadow: tk.shadow,
-        }}
-      >
-        <span
-          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-          style={{ background: tk.primarySoft, color: tk.primary, border: `1px solid ${tk.primaryRing}` }}
-        >
-          <Banknote className="w-5 h-5" />
-        </span>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold" style={{ color: tk.text }}>
-            Department payout account
-          </p>
-          <p className="text-[11px] mt-0.5" style={{ color: tk.textTer }}>
-            Where {dept.name}'s dues are collected. Each tier owns its
-            own bank — no cascading from a parent.
-          </p>
-        </div>
-        <ArrowRight className="w-4 h-4 shrink-0" style={{ color: tk.primary }} />
-      </motion.button>
-
-      {/* ── Upgrade to Pro nudge ─────────────────────────────────── */}
-      <motion.button
-        type="button"
-        onClick={() => navigate(`/${orgSlug}/admin/billing`)}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.09 }}
-        className="w-full text-left rounded-2xl p-4 flex items-center gap-3 transition-all hover:-translate-y-0.5 active:scale-[0.995]"
-        style={{
-          background: `linear-gradient(135deg, ${tk.amber}12, ${tk.primary}08)`,
-          border: `1px solid ${tk.amber}35`,
-          boxShadow: tk.shadow,
-        }}
-      >
-        <span
-          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-          style={{ background: `${tk.amber}18`, color: tk.amber, border: `1px solid ${tk.amber}35` }}
-        >
-          <Sparkles className="w-5 h-5" />
-        </span>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold" style={{ color: tk.text }}>
-            Upgrade to Pro
-          </p>
-          <p className="text-[11px] mt-0.5" style={{ color: tk.textTer }}>
-            Unlock instant card & USSD payments, analytics exports, and more for your department.
-          </p>
-        </div>
-        <ArrowRight className="w-4 h-4 shrink-0" style={{ color: tk.amber }} />
-      </motion.button>
 
       {/* ── Publish a due — quick targeting CTAs ────────────────── */}
       <motion.section

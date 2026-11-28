@@ -1170,15 +1170,11 @@ export function generatePaymentReceiptPDF(payment: {
   .brand-wrap { display: flex; align-items: center; gap: 10px; }
   .brand-mark {
     width: 34px; height: 34px;
-    background: #0e0b09;
     border-radius: 7px;
-    display: flex; align-items: center; justify-content: center;
+    display: block;
     flex-shrink: 0;
+    object-fit: contain;
   }
-  .brand-mark-bars {
-    display: flex; align-items: flex-end; gap: 3px; height: 18px;
-  }
-  .bar { width: 4px; border-radius: 1px; background: var(--orange); }
   .brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.4px; }
   .brand-name span { color: var(--orange); }
   .brand-sub { font-size: 9px; color: var(--faint); text-transform: uppercase; letter-spacing: 2px; }
@@ -1287,13 +1283,7 @@ export function generatePaymentReceiptPDF(payment: {
 
   <div class="header">
     <div class="brand-wrap">
-      <div class="brand-mark">
-        <div class="brand-mark-bars">
-          <div class="bar" style="height:8px"></div>
-          <div class="bar" style="height:13px"></div>
-          <div class="bar" style="height:18px"></div>
-        </div>
-      </div>
+      <img class="brand-mark" src="/payvexo-p-icon-512-v2.png" alt="" width="34" height="34">
       <div>
         <div class="brand-name">Pay<span>vexo</span></div>
         <div class="brand-sub">Official Receipt</div>

@@ -14,7 +14,7 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'app-icon.png'],
+      includeAssets: ['payvexo-p-icon-192-v2.png', 'payvexo-p-icon-512-v2.png'],
       manifest: {
         name: 'Payvexo - By Wishot',
         short_name: 'Payvexo',
@@ -28,35 +28,29 @@ export default defineConfig({
         categories: ['finance', 'education', 'utilities'],
         icons: [
           {
-            src: '/app-icon.png',
+            src: '/payvexo-p-icon-512-v2.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: '/app-icon.png',
+            src: '/payvexo-p-icon-192-v2.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any'
           },
           {
-            src: '/app-icon.png',
+            src: '/payvexo-p-icon-512-v2.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable'
           },
           {
-            src: '/app-icon.png',
+            src: '/payvexo-p-icon-192-v2.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'maskable'
           },
-          {
-            src: '/favicon.svg',
-            sizes: '512x512',
-            type: 'image/svg+xml',
-            purpose: 'maskable'
-          }
         ]
       },
       injectManifest: {

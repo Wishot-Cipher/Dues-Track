@@ -1,6 +1,6 @@
 # Payvexo Implementation Change Record
 
-**Prepared:** 2026-11-27
+**Prepared:** 2026-11-28
 **Repository:** `Wishot-Cipher/Dues-Track`
 **Purpose:** Record the current local implementation work and provide a safe pre-deployment checklist.
 **Status:** Changes are in the local working tree. They have not been committed, deployed to Vercel, or applied to the live Supabase database.
@@ -28,6 +28,9 @@ The current worktree contains changes in these areas:
 - Notification destination normalization and PWA push-click routing.
 - Duplicate payment-notification/push suppression and a guarded unique-index migration.
 - Local environment examples and VS Code auto-save configuration.
+- Member dashboard balance and next-action prioritization, executive weekly-action surfaces, and shorter Create Due workflows (detailed in Section 12).
+- Theme-aware role, dropdown, and due-form controls; role availability indicators; and scroll locking for open mobile/profile overlays (Section 12).
+- Distinct department/class cards and client-side pagination on the faculty and department directory pages (Section 12).
 
 The source changes preserve server-side Supabase/RLS authorization as the security boundary. A locally valid JWT only allows the application to make a startup navigation decision; it does not grant server-side access.
 
@@ -138,7 +141,7 @@ The bell component does not navigate directly from a notification’s stored lin
 - The duplicate secondary push calls in the approved, rejected, and waived payment helpers were removed. The shared `createNotification()` call now sends the single push, using the shorter body when provided.
 - Payment-related notification rows now include `related_type: "payment"` and the payment’s `related_id` when available. Expected unique-index conflicts on pending payment events are treated as an already-created notification and do not send a second push.
 - `src/sw.ts` copies a push payload’s top-level `url` into `event.notification.data.url`, validates that the click target is same-origin, adds an organization prefix to known org-relative routes when it can infer the active slug, and focuses/navigates an existing app window or opens a new one.
-- `api/notifications.ts` also puts the URL inside the nested push data payload and now uses the existing root assets `/icon-512.png` and `/icon-192.png`.
+- `api/notifications.ts` also puts the URL inside the nested push data payload and now uses the versioned P-logo assets `/payvexo-p-icon-512-v2.png` and `/payvexo-p-icon-192-v2.png`.
 - `api/_lib/push.ts` uses those existing root icon assets and puts the URL in the nested push data.
 - `api/_lib/auth.ts` allows the `Authorization` header in CORS preflight responses for API requests that send it.
 - The free-ticket push in `api/billing/verify-payment.ts` now uses the organization slug in the ticket URL and an event-specific push tag.
@@ -317,7 +320,7 @@ where schemaname = 'public'
 - Verify empty, external-origin, and unknown stored links resolve to the notifications list.
 - Tap a push while the app is closed and confirm it opens the correct organization route. Repeat with an already-open window and confirm it is focused/navigated.
 - Confirm nested `notification.data.url` is present in the service-worker notification click handler.
-- Confirm the deployed icons return successfully at `/icon-512.png` and `/icon-192.png`.
+- Confirm the deployed icons return successfully at `/payvexo-p-icon-512-v2.png` and `/payvexo-p-icon-192-v2.png`.
 
 ### Duplicate notifications
 
@@ -337,3 +340,189 @@ These manual acceptance tests and live SQL diagnostics have **not** been perform
 - `git diff --check` completed without whitespace errors.
 - Builds continue to report the existing large-chunk warning and stale `baseline-browser-mapping` data.
 - No live Supabase queries, SQL migration execution, browser/PWA notification-click test, or payment duplicate acceptance test has been completed.
+
+## 12. 2026-11-28 morning: member, executive, theme, and directory UX
+
+This section records the additional application work made in the local working tree on November 28. It supplements the session-restoration and notification work described above; it does not replace those earlier sections.
+
+### 12.1 Member dashboard balance and next action
+
+**Goal:** Put the member's outstanding balance and the action to pay it ahead of secondary notices and promotional content.
+
+**Changes:**
+
+- Reordered the member dashboard so its greeting and balance/payment summary are reached before secondary content.
+- Consolidated the top-of-dashboard notices into one next-action surface. It selects the most urgent applicable task rather than stacking several competing alerts above the balance.
+- Avoided prompting for the same role verification in both a banner and a separate verification panel.
+- Kept the install prompt; its purpose is still to help members return to the app quickly.
+- Moved the class share-link card below the dues, contributions, and events content.
+- Updated `VoteUrgencyBanner` to accept a selected claim when the parent already has one, avoiding an unnecessary second claim lookup in that flow.
+
+**Files:**
+
+- `src/pages/StudentDashboardPage.tsx`
+- `src/components/claims/VoteUrgencyBanner.tsx`
+
+### 12.2 Executive weekly jobs and overflow actions
+
+**Goal:** Make the most common executive tasks apparent without removing less-frequent tools or replacing the existing role-specific dashboard cards.
+
+**Shared weekly jobs:**
+
+`src/components/admin/AdminWeeklyActions.tsx` provides permission-filtered cards for:
+
+1. Create a due.
+2. Review payments.
+3. See unpaid members.
+4. Record an expense.
+
+The component accepts a role-specific due-creation path and secondary actions. Secondary actions are filtered by the supplied availability flags and appear behind an animated, state-aware “See more actions” control. Its count reflects how many secondary actions the current role may use. A role with no available secondary actions does not get an empty expansion.
+
+**Dashboard integrations:**
+
+- The generic admin dashboard now places weekly jobs first and retains its previous tools in the secondary area.
+- The class executive dashboard uses the shared weekly jobs while preserving its existing class-specific tools in the secondary actions.
+- Department and faculty executive dashboards use the same shared actions with scope-specific Create Due routes. Payout and Pro shortcuts are secondary and require the existing `can_manage_settings` permission.
+- Existing department/faculty due-targeting panels remain available; the specialized dashboards are not replaced with the generic overview.
+- Route and permission filtering remain role/scope-aware. The weekly-action cards are a presentation change, not a permission grant.
+
+**Files:**
+
+- `src/components/admin/AdminWeeklyActions.tsx` (new)
+- `src/pages/admin/AdminDashboardPage.tsx`
+- `src/pages/admin/ClassExecDashboardView.tsx`
+- `src/pages/admin/DepartmentExecDashboardPage.tsx`
+- `src/pages/admin/FacultyExecDashboardPage.tsx`
+
+### 12.3 Executive navigation, role status, and overlay scrolling
+
+**Navigation and role status:**
+
+- Reorganized frequent executive destinations around the same weekly tasks, with other role-authorized destinations grouped under a “More” area on desktop and mobile.
+- Kept permission and scope filtering in place; unavailable routes should not be exposed as actionable menu entries.
+- Improved role-switcher states so users can distinguish the active role, roles they can switch to, and pending/unverified roles. Pending roles remain disabled.
+- Kept role switching routed through the scope-aware dashboard navigation helper.
+- Corrected the role list's animated row to use `motion.button`; this is required for its `whileHover` property to type-check as a Framer Motion control.
+
+**Scroll behavior:**
+
+- The mobile “More” sheet locks background document scrolling while it is open and restores the previous scroll position and inline styles on close.
+- The floating profile menu opened from the circular profile control uses the same body-scroll lock behavior. The menu's own content can still scroll where needed.
+
+**Files:**
+
+- `src/components/layout/OrgLayout.tsx`
+- `src/components/RoleSwitcher.tsx`
+- `src/components/RoleSwitcherSheet.tsx`
+
+### 12.4 Create Due progressive disclosure and theme handling
+
+**Create Due workflow:**
+
+- Reordered the form so the core request details are encountered first: title, amount, deadline, and scope.
+- Put less-frequently used configuration under an animated advanced-options control; its text reflects whether the options are open or closed.
+- Added a “Copy last due” shortcut that reuses the previous due's settings without carrying forward its old deadline.
+- Kept the existing conditional fields and due-creation behavior; this is a progressive-disclosure/layout change rather than a replacement form.
+
+**Theme handling:**
+
+- Updated hard-coded dark surfaces/text in the Create Due page to use the current theme's tokens.
+- Updated the shared `ProfessionalDropdown` trigger, search input, menu, options, selection, and footer to use theme-aware colors. This affects other pages that use that shared dropdown as well.
+
+**Files:**
+
+- `src/pages/admin/CreateDuePage.tsx`
+- `src/components/ui/ProfessionalDropdown.tsx`
+
+### 12.5 Faculty and department directory cards
+
+**Correct page scope:** The directories are the public/drill-in organization pages, not the faculty executive dashboard. In particular, `/unn/f/FOE` is handled by `FacultyDetailPage`.
+
+- On a faculty directory page, department/group rows are now separate bordered, theme-aware cards with spacing in a responsive one/two-column layout. The existing Register Department control and search remain in place.
+- After opening a department, class/group rows use the same distinct-card treatment. The existing Register Class control and search remain in place.
+- Hover states retain the brand accent; base surfaces and borders use theme tokens so the cards distinguish themselves in both light and dark themes.
+- The earlier temporary styling change to the faculty executive dashboard's department summary list was reverted; the separate-card change belongs on the faculty directory page.
+
+**Files:**
+
+- `src/pages/FacultyDetailPage.tsx`
+- `src/pages/DepartmentDetailPage.tsx`
+
+### 12.6 Faculty and department directory pagination
+
+- Both directory pages now use the shared client-side `usePagination` hook with 12 entries per page.
+- Pagination is shown only when the filtered result set needs more than one page. The pager includes previous/next and page-number controls, plus a visible range/count such as “Showing 13–24 of 31 departments.”
+- Search results are paginated as well. Editing the search resets the current page to page one; changing the faculty/department route resets both the query and page.
+- `Pagination` gained an optional theme-token input. The faculty and department pages pass their current theme tokens for text, controls, active page, borders, and ellipses; existing callers can omit it and retain the component's previous default styling.
+- This is **client-side pagination**: the pages currently call `organizationService.getGroups()` and paginate the resulting in-memory children. It limits rendered cards and scrolling, but it does not yet limit the number of groups fetched from Supabase. Server-side pagination may be appropriate if a single organization eventually has a very large group tree.
+
+**Files:**
+
+- `src/components/ui/Pagination.tsx`
+- `src/pages/FacultyDetailPage.tsx`
+- `src/pages/DepartmentDetailPage.tsx`
+
+### 12.7 November 28 file inventory
+
+| File | Work recorded in this addendum |
+|---|---|
+| `src/components/admin/AdminWeeklyActions.tsx` | New permission-filtered weekly-job cards and expandable secondary actions. |
+| `src/components/claims/VoteUrgencyBanner.tsx` | Optional selected-claim input to reuse parent-loaded claim data. |
+| `src/components/layout/OrgLayout.tsx` | Frequent admin navigation, “More” areas, mobile sheet scroll lock, and profile-menu scroll lock. |
+| `src/components/RoleSwitcher.tsx` | Clearer role states and Framer Motion role-row control. |
+| `src/components/RoleSwitcherSheet.tsx` | Clearer active/available/pending role presentation in the mobile sheet. |
+| `src/components/ui/Pagination.tsx` | Reusable client-side pager supports optional theme tokens. |
+| `src/components/ui/ProfessionalDropdown.tsx` | Shared dropdown now uses theme-aware surfaces and text. |
+| `src/hooks/usePagination.ts` | Client-side pagination state and slicing hook, separated from the UI component. |
+| `src/pages/StudentDashboardPage.tsx` | Balance/next-action ordering and secondary content placement. |
+| `src/pages/admin/AdminDashboardPage.tsx` | Weekly jobs first; former dashboard actions preserved in the secondary area. |
+| `src/pages/admin/ClassExecDashboardView.tsx` | Shared weekly jobs with class tools preserved as secondary actions. |
+| `src/pages/admin/CreateDuePage.tsx` | Essential fields first, animated advanced options, copy-last-due shortcut, theme-aware surfaces. |
+| `src/pages/admin/DepartmentExecDashboardPage.tsx` | Shared weekly jobs, scoped due creation, and permission-gated secondary shortcuts. |
+| `src/pages/admin/FacultyExecDashboardPage.tsx` | Shared weekly jobs, scoped due creation, and permission-gated secondary shortcuts. |
+| `src/pages/PlatformConsole.tsx` | Uses the shared client-side pagination hook. |
+| `src/pages/FacultyDetailPage.tsx` | Distinct faculty-directory cards and 12-item pagination. |
+| `src/pages/DepartmentDetailPage.tsx` | Distinct class-directory cards and 12-item pagination. |
+| `docs/IMPLEMENTATION_CHANGE_RECORD.md` | This dated progress record and commit-readiness notes. |
+
+`.env.local.example` is also present as modified in `git status`, but that edit predates this morning's UI work and was not changed as part of this addendum. Review it separately; do not stage it merely because it appears beside these changes.
+
+### 12.8 Validation status for this addendum
+
+- The initial production build error on `whileHover` attached to a native button and unused symbols was addressed by switching the role row to `motion.button` and removing the unused code.
+- The final production build completed successfully after the dashboard, directory, pagination-hook, and logo changes.
+- Focused ESLint completed with no errors and six hook-dependency warnings in `OrgLayout.tsx`, `AdminDashboardPage.tsx`, and `CreateDuePage.tsx`.
+- `git diff --check` passed after the final changes.
+- No shared browser page was available, so mobile/desktop and light/dark visual checks were not performed.
+- No package manifests, dependencies, Supabase migrations, or live database state were changed for this addendum.
+
+### 12.9 Commit preparation for the November 28 work
+
+- [ ] Inspect the final diff and confirm the intended scope. Do not include unrelated edits.
+- [ ] Review `.env.local.example` separately and decide whether its existing modification belongs in a commit. Keep credentials and secrets out of the file and out of this record.
+- [ ] Run `npm run build` after the role-row type fix and pagination changes.
+- [ ] Run focused ESLint on the changed TypeScript/TSX files and review the listed hook warnings.
+- [ ] Run `git diff --check`.
+- [ ] Visually verify the member dashboard, executive dashboards, Create Due page, profile menu, mobile “More” sheet, `/unn/f/FOE`, and a department's class directory in light and dark themes.
+- [ ] Confirm the first 12 entries, later pages, search reset, route reset, and empty search results on both directory pages.
+- [ ] Stage only reviewed source and documentation files. No commit was created as part of documenting this progress.
+
+## 13. November 28: P-logo branding in exports and installed app
+
+**Goal:** Replace the former bar/candle-style mark in PDF/print exports and application installation surfaces with the current P logo from the home-page branding.
+
+**Changes:**
+
+- Generated versioned 192px and 512px icon crops from the supplied source image `public/pavexoLogo.jpeg`, framing its orange tile and white P for small-size legibility. The 192px file supports Apple touch icons and notification badges; the 512px file is used for larger app/print placements.
+- Refreshed the legacy `/icon-192.png` and `/icon-512.png` URLs from that same source crop for clients or installs that still request the older paths.
+- Updated shared print/PDF headers and footers in `src/utils/printStyles.ts`, and the payment receipt in `src/utils/pdfExport.ts`, to render the P-logo image.
+- Replaced the app manifest icons and shortcuts, install metadata, favicon links, social-preview images, structured-data logos, and push-notification icon URLs with the versioned assets.
+- Kept Vite PWA `registerType: 'autoUpdate'` and included both assets so newly deployed clients can retrieve them through the app/service-worker update flow. Versioned filenames also avoid reusing the previous logo URL.
+- Removed duplicate app-manifest and Apple touch icon entries where they were redundant.
+- Updated the push guide and this record to document the current notification icon URLs.
+
+**Existing-install limitation:** The app can deliver a new manifest/service worker, but the operating system controls when an installed app refreshes its icon. Android/desktop PWAs may refresh on a later launch or manifest check; iOS home-screen web apps can retain a cached icon and may require removing and reinstalling the app. This change cannot guarantee an immediate icon refresh on every already-installed device.
+
+**Validation performed:** The production build passed and generated a PWA manifest with the new P-logo entries; the static manifest parsed successfully, the four PNG icon assets were verified at their declared dimensions, and `git diff --check` passed. Focused ESLint completed with no errors and six hook-dependency warnings in the dashboard/layout/due-form files.
+
+**Still unverified:** The PDF/print output has not been visually checked in a browser, deployed image URLs have not been tested against production, and no physical device was used to verify when an already-installed app refreshes its icon.

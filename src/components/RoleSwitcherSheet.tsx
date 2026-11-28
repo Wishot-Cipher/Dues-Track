@@ -57,6 +57,8 @@ export default function RoleSwitcherSheet({ onSelect }: { onSelect?: () => void 
               key={role.key}
               type="button"
               disabled={isPending}
+              aria-pressed={isActive}
+              title={isPending ? 'Role access is pending verification' : isActive ? 'Currently active role' : 'Switch to this role'}
               onClick={() => {
                 if (isPending) return;
                 setActiveRole({
@@ -76,11 +78,14 @@ export default function RoleSwitcherSheet({ onSelect }: { onSelect?: () => void 
                 }
                 onSelect?.();
               }}
-              className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all disabled:cursor-not-allowed"
+              className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all cursor-pointer disabled:cursor-not-allowed"
               style={{
-                background: isActive ? tk.primarySoft : tk.overlay,
-                border: `1px solid ${isActive ? tk.primaryRing : tk.cardBorder}`,
-                opacity: isPending ? 0.6 : 1,
+                background: isActive
+                  ? `linear-gradient(135deg, ${tk.primarySoft}, ${tk.card})`
+                  : tk.overlay,
+                border: `1px solid ${isActive ? tk.primary : tk.cardBorder}`,
+                boxShadow: isActive ? `0 0 0 2px ${tk.primaryRing}` : 'none',
+                opacity: isPending ? 0.75 : 1,
               }}
               whileHover={!isPending ? { scale: 1.01 } : undefined}
               whileTap={!isPending ? { scale: 0.98 } : undefined}
@@ -112,14 +117,28 @@ export default function RoleSwitcherSheet({ onSelect }: { onSelect?: () => void 
                 )}
               </div>
               {isActive && (
-                <Check size={15} className="shrink-0" style={{ color: tk.primary }} />
+                <span
+                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full shrink-0"
+                  style={{ background: tk.primary, color: '#FFFFFF' }}
+                >
+                  <Check size={11} />
+                  Active
+                </span>
+              )}
+              {!isActive && !isPending && (
+                <span
+                  className="text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full shrink-0"
+                  style={{ background: tk.card, color: tk.textSec, border: `1px solid ${tk.cardBorder}` }}
+                >
+                  Available
+                </span>
               )}
               {isPending && (
                 <span
-                  className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0"
-                  style={{ background: `${tk.amber}20`, color: tk.amber }}
+                  className="text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full shrink-0"
+                  style={{ background: `${tk.amber}20`, color: tk.amber, border: `1px solid ${tk.amber}45` }}
                 >
-                  Pending
+                  Pending access
                 </span>
               )}
             </motion.button>

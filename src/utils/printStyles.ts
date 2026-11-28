@@ -507,27 +507,8 @@ export const PRINT_STYLES = `
   }
 `;
 
-/**
- * Inline SVG logo — same 3 data pillars + sweep curve used in QuickPaymentSummary
- */
-const BRAND_SVG = `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="36" height="36" rx="8" fill="#0F0703"/>
-  <rect x="8" y="18" width="5" height="12" rx="2" fill="#FF6803"/>
-  <rect x="15.5" y="12" width="5" height="18" rx="2" fill="#FFAC5F"/>
-  <rect x="23" y="8" width="5" height="22" rx="2" fill="#30FFAC"/>
-  <path d="M6 28 Q18 20 30 26" stroke="#FF6803" stroke-width="1.5" fill="none" opacity="0.5"/>
-</svg>`;
-
-/**
- * Smaller SVG logo for footers
- */
-const BRAND_SVG_SM = `<svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="36" height="36" rx="8" fill="#0F0703"/>
-  <rect x="8" y="18" width="5" height="12" rx="2" fill="#FF6803"/>
-  <rect x="15.5" y="12" width="5" height="18" rx="2" fill="#FFAC5F"/>
-  <rect x="23" y="8" width="5" height="22" rx="2" fill="#30FFAC"/>
-  <path d="M6 28 Q18 20 30 26" stroke="#FF6803" stroke-width="1.5" fill="none" opacity="0.5"/>
-</svg>`;
+const BRAND_LOGO = '<img src="/payvexo-p-icon-512-v2.png" width="36" height="36" alt="" style="display:block;flex-shrink:0;object-fit:contain;border-radius:8px">';
+const BRAND_LOGO_SM = '<img src="/payvexo-p-icon-192-v2.png" width="28" height="28" alt="" style="display:block;flex-shrink:0;object-fit:contain;border-radius:6px">';
 
 /**
  * Generate the HTML document wrapper with styles
@@ -564,7 +545,7 @@ export function generateHeader(title: string, subtitle: string, badgeText?: stri
     <div class="accent-bar"></div>
     <div class="header">
       <div class="header-left">
-        ${BRAND_SVG}
+        ${BRAND_LOGO}
         <div>
           <h1>Pay<span>vexo</span></h1>
           <div class="header-tagline">Payment & Dues Management</div>
@@ -592,7 +573,7 @@ export function generateFooter(docSeed?: string): string {
   return `
     <div class="footer">
       <div class="footer-brand">
-        ${BRAND_SVG_SM}
+        ${BRAND_LOGO_SM}
         <div class="footer-text">
           <strong>Payvexo</strong> — Financial Management<br>
           Powered by Dev_Wishot • @wishotstudio
@@ -740,7 +721,7 @@ export function generatePaginatedReport(
       <div class="accent-bar"></div>
       <div class="header">
         <div class="header-left">
-          ${BRAND_SVG}
+          ${BRAND_LOGO}
           <div>
             <h1>Pay<span>vexo</span></h1>
             <div class="header-tagline">Payment & Dues Management</div>
@@ -807,7 +788,7 @@ export function generatePaginatedReport(
         <div class="accent-bar"></div>
         <div class="header">
           <div class="header-left">
-            ${BRAND_SVG}
+            ${BRAND_LOGO}
             <div>
               <h1>Pay<span>vexo</span></h1>
               <div class="header-tagline">Payment & Dues Management</div>
@@ -837,7 +818,7 @@ export function generatePaginatedReport(
         </div>
         <div class="footer">
           <div class="footer-brand">
-            ${BRAND_SVG_SM}
+            ${BRAND_LOGO_SM}
             <div class="footer-text">
               <strong>Payvexo</strong> — Financial Management<br>
               Powered by Dev_Wishot • @wishotstudio

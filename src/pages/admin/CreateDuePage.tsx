@@ -36,9 +36,11 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   Calendar,
   Check,
   CreditCard,
+  Copy,
   DollarSign,
   Eye,
   Image as ImageIcon,
@@ -272,7 +274,9 @@ export default function CreateDuePage() {
   const isEditMode = Boolean(editId);
 
   const [form, setForm] = useState<FormState>(EMPTY);
+  const [showMoreOptions, setShowMoreOptions] = useState(isEditMode);
   const [submitting, setSubmitting] = useState(false);
+  const [copyingLastDue, setCopyingLastDue] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Payout-gate state — when the RPC returns code='no_payout', we hold
   // the offending group's id + scope so the modal can deep-link to
@@ -752,6 +756,65 @@ export default function CreateDuePage() {
     targetingValid &&
     Boolean(ctx?.caller?.can_publish);
 
+  const handleCopyLastDue = async () => {
+    if (!organization?.id || !targetingValid) {
+      setError('Choose a valid scope before copying a due.');
+      return;
+    }
+
+    setCopyingLastDue(true);
+    setError(null);
+    try {
+      const baseQuery = supabase
+        .from('payment_types')
+        .select('*')
+        .eq('organization_id', organization.id)
+        .neq('category', 'event')
+        .order('created_at', { ascending: false })
+        .limit(1);
+      const { data: previous, error: queryError } = targetScope === 'org'
+        ? await baseQuery.is('group_id', null).maybeSingle()
+        : await baseQuery.eq('group_id', targetGroupId).maybeSingle();
+
+      if (queryError) throw queryError;
+      if (!previous) {
+        setError('There is no previous due for this scope to copy.');
+        return;
+      }
+
+      const row = previous as Record<string, unknown>;
+      setForm({
+        ...EMPTY,
+        title: `${String(row.title || 'Due')} (copy)`,
+        description: String(row.description || ''),
+        category: String(row.category || 'dues'),
+        icon: String(row.icon || EMPTY.icon),
+        color: String(row.color || tk.primary),
+        amount: row.amount == null ? '' : String(row.amount),
+        deadline: '',
+        late_fee_per_day: row.late_fee_per_day == null ? '' : String(row.late_fee_per_day),
+        is_mandatory: Boolean(row.is_mandatory ?? true),
+        allow_partial: Boolean(row.allow_partial ?? false),
+        minimum_partial_amount: row.minimum_partial_amount == null ? '' : String(row.minimum_partial_amount),
+        is_public: Boolean(row.is_public ?? false),
+        target_levels: Array.isArray(row.target_levels) ? row.target_levels as string[] : [],
+        target_sections: Array.isArray(row.target_sections) ? row.target_sections as string[] : [],
+        accepts_paystack: Boolean(row.accepts_paystack ?? true),
+        accepts_manual: Boolean(row.accepts_manual ?? true),
+        bank_name: String(row.bank_name || ''),
+        account_name: String(row.account_name || ''),
+        account_number: String(row.account_number || ''),
+      });
+      setBankIsOther(false);
+      toast?.success?.('Copied the last due settings. Set a new deadline before publishing.');
+    } catch (copyError) {
+      console.error('Failed to copy the last due', copyError);
+      setError(copyError instanceof Error ? copyError.message : 'Could not copy the last due.');
+    } finally {
+      setCopyingLastDue(false);
+    }
+  };
+
   // ── Submit ──
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1002,7 +1065,7 @@ export default function CreateDuePage() {
             <Sparkles className="w-3.5 h-3.5" />
             {isEditMode ? (isEvent ? 'Editing event' : 'Editing due') : (isEvent ? 'Event ticketing' : 'New due')}
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight" style={{ color: tk.text }}>
             {isEditMode
               ? (isEvent ? 'Edit event details' : 'Edit due details')
               : (isEvent ? 'Sell tickets to an event' : 'Create a new due')}
@@ -1036,7 +1099,7 @@ export default function CreateDuePage() {
                 <Sparkles className="w-4 h-4 shrink-0 mt-0.5"
                   style={{ color: ctx.caller?.can_publish ? tk.mint : tk.amber }} />
                 <div className="flex-1 min-w-0 text-xs leading-5" style={{ color: tk.textSec }}>
-                  <p className="font-semibold text-white">
+                  <p className="font-semibold" style={{ color: tk.text }}>
                     {ctx.org?.name} · {scopeLabel(ctx.caller?.scope)}
                     {ctx.session?.label ? ` · ${ctx.session.label}` : ''}
                   </p>
@@ -1054,11 +1117,231 @@ export default function CreateDuePage() {
               </motion.div>
             )}
 
-            {/* ── BASICS ── */}
-            <Panel title="Basics" icon={<Tag className="w-4 h-4" />}>
+            <Panel title={isEvent ? 'Event essentials' : 'Due essentials'} icon={<Tag className="w-4 h-4" />}>
+              {!isEditMode && !isEvent && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyLastDue()}
+                  disabled={!targetingValid || copyingLastDue}
+                  className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50"
+                  style={{ background: `${tk.primary}14`, color: tk.primary, border: `1px solid ${tk.primary}35` }}
+                >
+                  {copyingLastDue ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copyingLastDue ? 'Copying…' : 'Copy last due'}
+                </button>
+              )}
               <Field label="Title" required>
                 <Input value={form.title} onChange={(v) => setField('title', v)} placeholder={isEvent ? 'Dept Dinner 2026' : 'Semester Dues'} required />
               </Field>
+              {!isEvent && (
+                <Field label="Amount" required hint="in your org currency">
+                  <div className="space-y-2">
+                    <Input
+                      value={form.amount}
+                      onChange={(v) => setField('amount', v.replace(/[^0-9.]/g, ''))}
+                      placeholder="5000"
+                      type="text"
+                      inputMode="decimal"
+                      required
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {AMOUNT_CHIPS.map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() => setField('amount', String(amt))}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all"
+                          style={{
+                            background: form.amount === String(amt) ? `${form.color}18` : tk.panelHov,
+                            color: form.amount === String(amt) ? form.color : tk.textSec,
+                            border: `1px solid ${form.amount === String(amt) ? `${form.color}40` : tk.border}`,
+                          }}
+                        >
+                          ₦{amt.toLocaleString()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </Field>
+              )}
+              <Field label={isEvent ? 'Payment deadline' : 'Deadline'} hint="optional">
+                <ProfessionalDateTimePicker
+                  mode="datetime"
+                  value={form.deadline}
+                  onChange={(iso) => setField('deadline', iso)}
+                  placeholder="Pick a date and time"
+                  fullWidth
+                />
+              </Field>
+            </Panel>
+
+            {/* Scope is an essential decision, so keep it beside the due's core fields. */}
+            <Panel title="Who pays" icon={<Users className="w-4 h-4" />}>
+              {ctxLoading ? (
+                <p className="text-xs" style={{ color: tk.textTer }}>Loading your scope…</p>
+              ) : !ctx?.ok ? (
+                <p className="text-xs" style={{ color: tk.danger }}>
+                  {ctx?.error || 'Could not load your admin scope.'}
+                </p>
+              ) : (
+                <>
+                  {(qpScope || qpByLevel) && (
+                    <div
+                      className="mb-3 rounded-xl px-3 py-2 flex items-start gap-2 text-[11px]"
+                      style={{
+                        background: `${tk.primary}18`,
+                        border: `1px solid ${tk.primary}38`,
+                        color: tk.textSec,
+                      }}
+                    >
+                      <span className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
+                        style={{ background: tk.primary, color: '#FFFFFF', fontSize: 10, fontWeight: 800 }}>i</span>
+                      <span>
+                        <span className="font-semibold" style={{ color: tk.text }}>Targeting prefilled</span>
+                        {' '}from your dashboard. You can change the scope or target before publishing.
+                      </span>
+                    </div>
+                  )}
+                  <Field label="Scope" required>
+                    <div className="flex flex-wrap gap-2">
+                      {canChooseOrgScope && (
+                        <ScopeTab
+                          active={targetScope === 'org'}
+                          onClick={() => { setTargetScope('org'); setTargetGroupId(null); }}
+                          label="Whole organization"
+                          sublabel="Every active member is billed"
+                          color={form.color}
+                        />
+                      )}
+                      {canChooseFacultyScope && facultyTargets.length > 0 && (
+                        <ScopeTab
+                          active={targetScope === 'faculty'}
+                          onClick={() => {
+                            setTargetScope('faculty');
+                            setTargetGroupId(ctx.caller?.scope === 'unit' ? ctx.caller.group_id : facultyTargets[0]?.id ?? null);
+                          }}
+                          label="Whole faculty / dept"
+                          sublabel="Bills everyone in the classes below"
+                          color={form.color}
+                        />
+                      )}
+                      {leafTargets.length > 0 && (
+                        <ScopeTab
+                          active={targetScope === 'group'}
+                          onClick={() => {
+                            setTargetScope('group');
+                            setTargetGroupId(ctx.caller?.scope === 'group' ? ctx.caller.group_id : leafTargets[0]?.id ?? null);
+                            setField('target_levels', []);
+                          }}
+                          label="One class / dept"
+                          sublabel="Just that group's members"
+                          color={form.color}
+                        />
+                      )}
+                    </div>
+                  </Field>
+                  {targetScope === 'faculty' && facultyTargets.length > 1 && (
+                    <Field label="Faculty / Department">
+                      <ProfessionalDropdown
+                        value={targetGroupId ?? ''}
+                        onChange={(v) => setTargetGroupId((Array.isArray(v) ? v[0] : v) || null)}
+                        placeholder="Select a faculty or department…"
+                        searchable
+                        options={facultyTargets.map((g) => ({
+                          value: g.id,
+                          label: g.name,
+                          description: g.short_name ?? g.kind,
+                        }))}
+                      />
+                    </Field>
+                  )}
+                  {targetScope === 'group' && leafTargets.length > 1 && (
+                    <Field label="Class / Department">
+                      <ProfessionalDropdown
+                        value={targetGroupId ?? ''}
+                        onChange={(v) => setTargetGroupId((Array.isArray(v) ? v[0] : v) || null)}
+                        placeholder="Select a class / department…"
+                        searchable
+                        options={leafTargets.map((g) => ({
+                          value: g.id,
+                          label: g.name,
+                          description: `${g.kind} · ${g.member_count} ${g.member_count === 1 ? 'member' : 'members'}`,
+                        }))}
+                      />
+                    </Field>
+                  )}
+                  {targetScope !== 'group' && (
+                    <Field label="Filter by level" hint="optional — leave blank for everyone in scope">
+                      <div ref={levelPickerRef} className="flex flex-wrap gap-1.5 rounded-lg p-1 -m-1">
+                        {LEVEL_OPTIONS.map((lvl) => {
+                          const on = form.target_levels.includes(lvl);
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => setField('target_levels', on
+                                ? form.target_levels.filter((level) => level !== lvl)
+                                : [...form.target_levels, lvl])}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                              style={{
+                                background: on ? `${form.color}20` : tk.panelHov,
+                                color: on ? form.color : tk.textSec,
+                                border: `1px solid ${on ? `${form.color}50` : tk.border}`,
+                              }}
+                            >
+                              {lvl}L
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </Field>
+                  )}
+                </>
+              )}
+            </Panel>
+
+            <section>
+              <button
+                type="button"
+                aria-expanded={showMoreOptions}
+                aria-controls="create-due-more-options"
+                onClick={() => setShowMoreOptions((open) => !open)}
+                className="w-full rounded-2xl px-4 py-3 flex items-center justify-between text-left transition-colors"
+                style={{
+                  background: tk.panel,
+                  border: `1px solid ${showMoreOptions ? tk.borderHov : tk.border}`,
+                  color: tk.text,
+                }}
+              >
+                <span>
+                  <span className="block text-sm font-bold">
+                    {showMoreOptions ? 'Show fewer options' : 'See more options'}
+                  </span>
+                  <span className="block text-xs mt-0.5" style={{ color: tk.textTer }}>
+                    {showMoreOptions
+                      ? 'Hide optional settings'
+                      : 'Category, payment methods, event details and notifications'}
+                  </span>
+                </span>
+                <ChevronDown
+                  className="w-4 h-4 shrink-0 transition-transform duration-200"
+                  style={{ color: tk.textTer, transform: showMoreOptions ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                />
+              </button>
+              <AnimatePresence initial={false}>
+                {showMoreOptions && (
+                  <motion.div
+                    key="more-options"
+                    id="create-due-more-options"
+                    initial={{ height: 0, opacity: 0, y: -4 }}
+                    animate={{ height: 'auto', opacity: 1, y: 0 }}
+                    exit={{ height: 0, opacity: 0, y: -4 }}
+                    transition={{ duration: 0.22, ease: 'easeInOut' }}
+                    className="overflow-hidden"
+                  >
+                    <div className="pt-4 space-y-5">
+            {/* ── DETAILS ── */}
+            <Panel title="Details" icon={<Tag className="w-4 h-4" />}>
 
               <Field label="Description" hint="optional, shown to members">
                 <Textarea value={form.description} onChange={(v) => setField('description', v)} placeholder="What's this payment for?" />
@@ -1077,7 +1360,7 @@ export default function CreateDuePage() {
                         aria-disabled={locked}
                         className="relative text-left rounded-2xl p-3.5 transition-all"
                         style={{
-                          background: active ? `${c.color}18` : 'rgba(255,255,255,0.03)',
+                          background: active ? `${c.color}18` : tk.panelHov,
                           border: `1px solid ${active ? `${c.color}50` : tk.border}`,
                           opacity: locked ? 0.6 : 1,
                           cursor: locked ? 'not-allowed' : 'pointer',
@@ -1122,7 +1405,7 @@ export default function CreateDuePage() {
                         onClick={() => setField('icon', ic)}
                         className="w-9 h-9 rounded-lg text-base transition-all"
                         style={{
-                          background: form.icon === ic ? `${form.color}20` : 'rgba(255,255,255,0.04)',
+                          background: form.icon === ic ? `${form.color}20` : tk.panelHov,
                           border: `1px solid ${form.icon === ic ? `${form.color}50` : tk.border}`,
                         }}
                       >
@@ -1150,47 +1433,7 @@ export default function CreateDuePage() {
                 </Field>
               </Row>
 
-              {!isEvent && (
-                <Field label="Amount" required hint="in your org currency">
-                  <div className="space-y-2">
-                    <Input
-                      value={form.amount}
-                      onChange={(v) => setField('amount', v.replace(/[^0-9.]/g, ''))}
-                      placeholder="5000"
-                      type="text"
-                      inputMode="decimal"
-                    />
-                    <div className="flex flex-wrap gap-1.5">
-                      {AMOUNT_CHIPS.map((amt) => (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => setField('amount', String(amt))}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all"
-                          style={{
-                            background: form.amount === String(amt) ? `${form.color}18` : 'rgba(255,255,255,0.04)',
-                            color: form.amount === String(amt) ? form.color : tk.textSec,
-                            border: `1px solid ${form.amount === String(amt) ? `${form.color}40` : tk.border}`,
-                          }}
-                        >
-                          ₦{amt.toLocaleString()}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </Field>
-              )}
-
               <Row>
-                <Field label="Deadline" hint="optional">
-                  <ProfessionalDateTimePicker
-                    mode="datetime"
-                    value={form.deadline}
-                    onChange={(iso) => setField('deadline', iso)}
-                    placeholder="Pick a date and time"
-                    fullWidth
-                  />
-                </Field>
                 <Field label="Late fee per day" hint="₦, optional">
                   <Input value={form.late_fee_per_day} onChange={(v) => setField('late_fee_per_day', v.replace(/[^0-9.]/g, ''))} placeholder="0" />
                 </Field>
@@ -1308,7 +1551,7 @@ export default function CreateDuePage() {
                           <div
                             key={i}
                             className="flex flex-wrap items-end gap-2 rounded-xl p-2.5"
-                            style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${tk.border}` }}
+                            style={{ background: tk.panelHov, border: `1px solid ${tk.border}` }}
                           >
                             <div className="flex-1 min-w-[120px]">
                               <label className="block text-[10px] mb-1" style={{ color: tk.textTer }}>Name</label>
@@ -1343,154 +1586,6 @@ export default function CreateDuePage() {
                 </motion.div>
               )}
             </AnimatePresence>
-
-            {/* ── TARGETING (scope-aware) ── */}
-            <Panel title="Who pays" icon={<Users className="w-4 h-4" />}>
-              {ctxLoading ? (
-                <p className="text-xs" style={{ color: tk.textTer }}>Loading your scope…</p>
-              ) : !ctx?.ok ? (
-                <p className="text-xs" style={{ color: tk.danger }}>
-                  {ctx?.error || 'Could not load your admin scope.'}
-                </p>
-              ) : (
-                <>
-                  {/* Prefill banner — shown when the page was opened from a
-                    dept/faculty targeting card. Reassures the user the
-                    selection isn't locked: change anything below. */}
-                  {(qpScope || qpByLevel) && (
-                    <div
-                      className="mb-3 rounded-xl px-3 py-2 flex items-start gap-2 text-[11px]"
-                      style={{
-                        // tk in this file is a hardcoded dark-theme const
-                        // (no primarySoft/primaryRing tokens). Compose the
-                        // tints inline from the primary brand colour.
-                        background: `${tk.primary}18`,
-                        border: `1px solid ${tk.primary}38`,
-                        color: tk.textSec,
-                      }}
-                    >
-                      <span className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
-                        style={{ background: tk.primary, color: '#FFFFFF', fontSize: 10, fontWeight: 800 }}>i</span>
-                      <span>
-                        <span className="font-semibold" style={{ color: tk.text }}>
-                          Targeting prefilled
-                        </span>
-                        {' '}from your dashboard. You can change scope, target group, or level below at any time before publishing.
-                      </span>
-                    </div>
-                  )}
-                  {/* Scope tabs — only show options the caller can actually do */}
-                  <Field label="Scope" required>
-                    <div className="flex flex-wrap gap-2">
-                      {canChooseOrgScope && (
-                        <ScopeTab
-                          active={targetScope === 'org'}
-                          onClick={() => { setTargetScope('org'); setTargetGroupId(null); }}
-                          label="Whole organization"
-                          sublabel="Every active member is billed"
-                          color={form.color}
-                        />
-                      )}
-                      {canChooseFacultyScope && facultyTargets.length > 0 && (
-                        <ScopeTab
-                          active={targetScope === 'faculty'}
-                          onClick={() => {
-                            setTargetScope('faculty');
-                            // pick caller's own unit if they're unit scope
-                            const def = ctx.caller?.scope === 'unit' ? ctx.caller.group_id : facultyTargets[0]?.id ?? null;
-                            setTargetGroupId(def);
-                          }}
-                          label="Whole faculty / dept"
-                          sublabel="Bills everyone in the classes below"
-                          color={form.color}
-                        />
-                      )}
-                      {leafTargets.length > 0 && (
-                        <ScopeTab
-                          active={targetScope === 'group'}
-                          onClick={() => {
-                            setTargetScope('group');
-                            const def = ctx.caller?.scope === 'group' ? ctx.caller.group_id : leafTargets[0]?.id ?? null;
-                            setTargetGroupId(def);
-                            // a single class is always one level — wipe the
-                            // per-level filter so it doesn't sneak through
-                            setField('target_levels', []);
-                          }}
-                          label="One class / dept"
-                          sublabel="Just that group's members"
-                          color={form.color}
-                        />
-                      )}
-                    </div>
-                  </Field>
-
-                  {/* Specific picker when scope=faculty or scope=group */}
-                  {targetScope === 'faculty' && facultyTargets.length > 1 && (
-                    <Field label="Faculty / Department">
-                      <ProfessionalDropdown
-                        value={targetGroupId ?? ''}
-                        onChange={(v) => setTargetGroupId((Array.isArray(v) ? v[0] : v) || null)}
-                        placeholder="Select a faculty or department…"
-                        searchable
-                        options={facultyTargets.map((g) => ({
-                          value: g.id,
-                          label: g.name,
-                          description: g.short_name ?? g.kind,
-                        }))}
-                      />
-                    </Field>
-                  )}
-                  {targetScope === 'group' && leafTargets.length > 1 && (
-                    <Field label="Class / Department">
-                      <ProfessionalDropdown
-                        value={targetGroupId ?? ''}
-                        onChange={(v) => setTargetGroupId((Array.isArray(v) ? v[0] : v) || null)}
-                        placeholder="Select a class / department…"
-                        searchable
-                        options={leafTargets.map((g) => ({
-                          value: g.id,
-                          label: g.name,
-                          description: `${g.kind} · ${g.member_count} ${g.member_count === 1 ? 'member' : 'members'}`,
-                        }))}
-                      />
-                    </Field>
-                  )}
-
-                  {/* Optional level filter — only meaningful when targeting multiple
-                    classes. A class rep ('group' scope) targets one class, so all
-                    members are the same level by definition; we hide it for them. */}
-                  {targetScope !== 'group' && (
-                    <Field label="Filter by level" hint="optional — leave blank for everyone in scope">
-                      <div ref={levelPickerRef} className="flex flex-wrap gap-1.5 rounded-lg p-1 -m-1">
-                        {LEVEL_OPTIONS.map((lvl) => {
-                          const on = form.target_levels.includes(lvl);
-                          return (
-                            <button
-                              key={lvl}
-                              type="button"
-                              onClick={() =>
-                                setField('target_levels', on
-                                  ? form.target_levels.filter((l) => l !== lvl)
-                                  : [...form.target_levels, lvl]
-                                )
-                              }
-                              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-                              style={{
-                                background: on ? `${form.color}20` : 'rgba(255,255,255,0.04)',
-                                color: on ? form.color : tk.textSec,
-                                border: `1px solid ${on ? `${form.color}50` : tk.border}`,
-                              }}
-                            >
-                              {lvl}L
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </Field>
-                  )}
-                </>
-              )}
-            </Panel>
 
             {/* ── PAYMENT METHOD ── */}
             <Panel title="How members pay" icon={<CreditCard className="w-4 h-4" />}>
@@ -1596,6 +1691,11 @@ export default function CreateDuePage() {
                 preferences in their settings.
               </p>
             </Panel>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </section>
 
             {/* Validation list */}
             <AnimatePresence>
@@ -1608,7 +1708,7 @@ export default function CreateDuePage() {
                   style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}
                 >
                   <AlertCircle className="w-5 h-5 shrink-0" style={{ color: tk.danger, marginTop: 1 }} />
-                  <div className="text-sm leading-6" style={{ color: 'rgba(254,202,202,0.95)' }}>
+                  <div className="text-sm leading-6" style={{ color: tk.text }}>
                     {error ? error : (
                       <ul className="space-y-0.5 text-xs">
                         {validation.map((v) => <li key={v}>· {v}</li>)}
@@ -1627,11 +1727,13 @@ export default function CreateDuePage() {
               <motion.button
                 type="submit"
                 disabled={!canSubmit || submitting}
-                className="px-6 py-3 rounded-2xl text-white font-bold text-sm flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="px-6 py-3 rounded-2xl font-bold text-sm flex items-center gap-2 disabled:cursor-not-allowed"
                 style={{
                   background: canSubmit
                     ? `linear-gradient(135deg, ${form.color} 0%, ${form.color}CC 100%)`
-                    : 'rgba(255,255,255,0.06)',
+                    : tk.panelHov,
+                  color: canSubmit ? '#FFFFFF' : tk.textTer,
+                  border: canSubmit ? 'none' : `1px solid ${tk.border}`,
                   boxShadow: canSubmit ? `0 8px 28px ${form.color}40` : 'none',
                 }}
                 whileHover={canSubmit && !submitting ? { scale: 1.03 } : undefined}
@@ -1722,7 +1824,7 @@ export default function CreateDuePage() {
                       onClick={() => setPayoutGate(null)}
                       className="flex-1 py-2.5 rounded-xl text-sm font-semibold"
                       style={{
-                        background: 'rgba(255,255,255,0.04)',
+                        background: tk.panelHov,
                         color: tk.textSec,
                         border: `1px solid ${tk.border}`,
                       }}
@@ -1784,7 +1886,7 @@ function ScopeTab({
       onClick={onClick}
       className="text-left rounded-xl px-3.5 py-2.5 transition-all flex-1 min-w-[140px]"
       style={{
-        background: active ? `${color}14` : 'rgba(255,255,255,0.04)',
+        background: active ? `${color}14` : tk.panelHov,
         border: `1px solid ${active ? `${color}50` : tk.border}`,
       }}
     >
@@ -1814,7 +1916,7 @@ function Panel({
       style={{ background: tk.panel, border: `1px solid ${tk.border}` }}
     >
       <header className="mb-5">
-        <h2 className="flex items-center gap-2 text-base font-bold text-white">
+        <h2 className="flex items-center gap-2 text-base font-bold" style={{ color: tk.text }}>
           {icon && (
             <span
               className="w-7 h-7 rounded-lg flex items-center justify-center"
@@ -1907,7 +2009,7 @@ function Textarea({
       rows={3}
       className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition-colors resize-none"
       style={{
-        background: 'rgba(26,14,9,0.85)',
+        background: tk.panel,
         border: `1px solid ${tk.border}`,
         color: tk.text,
       }}
@@ -1951,14 +2053,14 @@ function ToggleCard({
         className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-all"
         style={{
           background: on ? accent : 'transparent',
-          border: `1.5px solid ${on ? accent : 'rgba(255,255,255,0.25)'}`,
+          border: `1.5px solid ${on ? accent : tk.border}`,
         }}
       >
         {on && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
-          <p className="text-xs font-semibold text-white">{label}</p>
+          <p className="text-xs font-semibold" style={{ color: tk.text }}>{label}</p>
           {locked && (
             <span
               className="inline-flex items-center text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full"
@@ -1991,7 +2093,7 @@ function StudentCardPreview({ form }: { form: FormState }) {
       transition={{ duration: 0.18 }}
       className="rounded-2xl p-4 relative overflow-hidden"
       style={{
-        background: `linear-gradient(135deg, ${form.color}10, rgba(255,255,255,0.025))`,
+        background: `linear-gradient(135deg, ${form.color}10, ${tk.panel})`,
         border: `1px solid ${form.color}30`,
       }}
     >
@@ -2006,7 +2108,7 @@ function StudentCardPreview({ form }: { form: FormState }) {
           {form.icon}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-white text-sm truncate">{form.title || 'New due'}</p>
+          <p className="font-bold text-sm truncate" style={{ color: tk.text }}>{form.title || 'New due'}</p>
           <div className="flex items-center gap-1.5 mt-0.5 text-[11px]" style={{ color: tk.textTer }}>
             <Calendar className="w-3 h-3" />
             {form.deadline
@@ -2036,7 +2138,7 @@ function StudentCardPreview({ form }: { form: FormState }) {
           <p className="text-[9px] uppercase tracking-wider" style={{ color: tk.textTer }}>
             {isEvent ? 'Ticket' : 'Amount'}
           </p>
-          <p className="text-xl font-extrabold text-white tabular-nums">
+          <p className="text-xl font-extrabold tabular-nums" style={{ color: tk.text }}>
             {amount > 0 ? formatCurrency(amount) : '₦0'}
           </p>
         </div>
@@ -2097,15 +2199,15 @@ function BankPreview({ form }: { form: FormState }) {
       <div className="space-y-1.5 text-xs">
         <div className="flex justify-between">
           <span style={{ color: tk.textTer }}>Bank</span>
-          <span className="text-white font-semibold">{form.bank_name}</span>
+          <span className="font-semibold" style={{ color: tk.text }}>{form.bank_name}</span>
         </div>
         <div className="flex justify-between">
           <span style={{ color: tk.textTer }}>Account name</span>
-          <span className="text-white font-semibold">{form.account_name || '—'}</span>
+          <span className="font-semibold" style={{ color: tk.text }}>{form.account_name || '—'}</span>
         </div>
         <div className="flex justify-between">
           <span style={{ color: tk.textTer }}>Account number</span>
-          <span className="text-white font-mono font-bold tabular-nums">{form.account_number || '—'}</span>
+          <span className="font-mono font-bold tabular-nums" style={{ color: tk.text }}>{form.account_number || '—'}</span>
         </div>
       </div>
     </motion.div>

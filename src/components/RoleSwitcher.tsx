@@ -96,7 +96,7 @@ export default function RoleSwitcher() {
   return (
     <div ref={wrapRef} className="hidden lg:block relative">
       {/* Trigger pill — fixed width, truncates long labels */}
-      <button
+      <motion.button
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold transition-all"
@@ -134,7 +134,7 @@ export default function RoleSwitcher() {
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
           }}
         />
-      </button>
+      </motion.button>
 
       {/* Menu */}
       <AnimatePresence>
@@ -164,10 +164,12 @@ export default function RoleSwitcher() {
                 const isActive = activeRole?.key === role.key;
                 const RoleIcon = role.kind === 'exec' ? Shield : UserRound;
                 return (
-                  <button
+                  <motion.button
                     key={role.key}
                     type="button"
                     disabled={isPending}
+                    aria-pressed={isActive}
+                    title={isPending ? 'Role access is pending verification' : isActive ? 'Currently active role' : 'Switch to this role'}
                     onClick={() => {
                       if (!isSelectableRole(role)) return;
                       const next = toActiveRole(role, organization?.id, user?.id);
@@ -180,11 +182,16 @@ export default function RoleSwitcher() {
                         go(getExecDashboardPath(role));
                       }
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition-all disabled:cursor-not-allowed"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition-all cursor-pointer disabled:cursor-not-allowed"
+                    whileHover={!isPending ? { y: -1 } : undefined}
                     style={{
-                      background: isActive ? tk.primarySoft : 'transparent',
+                      background: isActive
+                        ? `linear-gradient(135deg, ${tk.primarySoft}, ${tk.card})`
+                        : isPending ? 'transparent' : tk.overlay,
                       color: isActive ? tk.text : tk.textSec,
-                      opacity: isPending ? 0.6 : 1,
+                      border: `1px solid ${isActive ? tk.primary : isPending ? tk.cardBorder : 'transparent'}`,
+                      boxShadow: isActive ? `0 0 0 2px ${tk.primaryRing}` : 'none',
+                      opacity: isPending ? 0.75 : 1,
                     }}
                   >
                     <span
@@ -208,17 +215,31 @@ export default function RoleSwitcher() {
                       )}
                     </span>
                     {isActive && (
-                      <Check size={14} className="shrink-0" style={{ color: tk.primary }} />
+                      <span
+                        className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-1 rounded shrink-0"
+                        style={{ background: tk.primary, color: '#FFFFFF' }}
+                      >
+                        <Check size={11} />
+                        Active
+                      </span>
+                    )}
+                    {!isActive && !isPending && (
+                      <span
+                        className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-1 rounded shrink-0"
+                        style={{ background: tk.overlay, color: tk.textSec, border: `1px solid ${tk.cardBorder}` }}
+                      >
+                        Available
+                      </span>
                     )}
                     {isPending && (
                       <span
-                        className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0"
-                        style={{ background: tk.amber + '20', color: tk.amber }}
+                        className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-1 rounded shrink-0"
+                        style={{ background: `${tk.amber}20`, color: tk.amber, border: `1px solid ${tk.amber}45` }}
                       >
-                        Pending
+                        Pending access
                       </span>
                     )}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>

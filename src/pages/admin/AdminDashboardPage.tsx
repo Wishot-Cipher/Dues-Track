@@ -15,6 +15,7 @@ import { AdminDashboardSkeleton, PaymentCardSkeleton } from '@/components/ui/Ske
 import AnimatedCounter from '@/components/ui/AnimatedCounter';
 import { PrivacyMask, PrivacyToggle } from '@/components/ui/PrivacyMask';
 import { AdminNotificationCenter } from '@/components/admin/AdminNotificationCenter';
+import AdminWeeklyActions, { type AdminActionItem } from '@/components/admin/AdminWeeklyActions';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
 import {
   Users,
@@ -22,7 +23,6 @@ import {
   CheckCircle,
   XCircle,
   FileText,
-  Plus,
   AlertCircle,
   Wallet,
   Eye,
@@ -30,16 +30,13 @@ import {
   X,
   ExternalLink,
   QrCode,
-  Sparkles,
   TrendingUp,
   Shield,
   ChevronRight,
   ChevronLeft,
   Activity,
-  BarChart3,
   Receipt,
   Calendar,
-  Building2,
   Heart,
   Bell,
   BellRing,
@@ -107,7 +104,7 @@ export default function AdminDashboardPage() {
   //
   // Resolving the active admin record's group kind tells us where to
   // redirect:  department → /admin/dept,  faculty/college → /admin/faculty.
-  const { user, organization } = useMultiTenantAuth();
+  const { user, organization, hasPermission: hasMultiTenantPermission } = useMultiTenantAuth();
   const { activeRole } = useActiveRole({
     orgId: organization?.id,
     memberId: user?.id,
@@ -506,134 +503,93 @@ export default function AdminDashboardPage() {
             for your scope. Class reps see their class; dept and faculty
             execs see their whole subtree.
           </p>
-
-          {/* Quick actions — flat chips, no candy shadows */}
-          <div className="flex flex-wrap gap-2 pt-1">
-            {hasPermission('can_create_payments') && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin/create-payment')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:-translate-y-0.5 active:scale-[0.98]"
-                style={{
-                  background: tk.primary,
-                  color: '#FFFFFF',
-                  border: `1px solid ${tk.primary}`,
-                }}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Create payment
-              </button>
-            )}
-            {hasPermission('can_approve_payments') && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin/scan-qr')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:-translate-y-0.5 active:scale-[0.98]"
-                style={{
-                  background: tk.card,
-                  color: tk.text,
-                  border: `1px solid ${tk.cardBorder}`,
-                  boxShadow: theme === 'light' ? '0 4px 12px rgba(15,7,3,0.04)' : '0 4px 12px rgba(0,0,0,0.2)',
-                }}
-              >
-                <QrCode className="w-3.5 h-3.5" style={{ color: tk.mint }} />
-                Scan QR
-              </button>
-            )}
-            {hasPermission('can_approve_payments') && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin/review')}
-                className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:-translate-y-0.5 active:scale-[0.98]"
-                style={{
-                  background: tk.card,
-                  color: tk.amber,
-                  border: `1px solid ${tk.amber}40`,
-                  boxShadow: theme === 'light' ? '0 4px 12px rgba(15,7,3,0.04)' : '0 4px 12px rgba(0,0,0,0.2)',
-                }}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                Review
-                {stats.pendingReview > 0 && (
-                  <span
-                    className="ml-0.5 inline-flex items-center justify-center text-[10px] font-bold rounded-full px-1.5 min-w-[18px] h-[18px]"
-                    style={{ background: tk.danger, color: '#FFFFFF' }}
-                  >
-                    {stats.pendingReview}
-                  </span>
-                )}
-              </button>
-            )}
-            {/* Subscription — every admin can see their tier's plan and the
-                upgrade path (billing is per class). */}
+          {pushReady && (
             <button
               type="button"
-              onClick={() => navigate('/admin/billing')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:-translate-y-0.5 active:scale-[0.98]"
-              style={{
-                background: tk.card,
-                color: tk.text,
-                border: `1px solid ${tk.cardBorder}`,
-                boxShadow: theme === 'light' ? '0 4px 12px rgba(15,7,3,0.04)' : '0 4px 12px rgba(0,0,0,0.2)',
-              }}
+              onClick={enablePush}
+              disabled={pushBusy}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl disabled:opacity-60"
+              style={{ background: tk.primarySoft, color: tk.primary, border: `1px solid ${tk.primaryRing}` }}
             >
-              <CreditCard className="w-3.5 h-3.5" style={{ color: tk.primary }} />
-              Subscription
+              {pushBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellRing className="w-3.5 h-3.5" />}
+              Enable alerts
             </button>
-            {/* Enable payment alerts — self-hides once on / unsupported / blocked. */}
-            {pushReady && (
-              <button
-                type="button"
-                onClick={enablePush}
-                disabled={pushBusy}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-60"
-                style={{
-                  background: tk.primarySoft,
-                  color: tk.primary,
-                  border: `1px solid ${tk.primaryRing}`,
-                }}
-              >
-                {pushBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellRing className="w-3.5 h-3.5" />}
-                Enable alerts
-              </button>
-            )}
-          </div>
+          )}
         </motion.header>
 
-        {/* Quick Admin Shortcuts (visible and prominent on mobile) */}
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-          <div className="grid grid-cols-2 gap-3 sm:hidden">
-            <div onClick={() => navigate('/admin/groups')} className="cursor-pointer">
-              <GlassCard className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-lg flex items-center justify-center"
-                    style={{ background: `linear-gradient(135deg, ${tk.primary}30, ${tk.primary}10)` }}>
-                    <Building2 className="w-6 h-6" style={{ color: tk.primary }} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold">Groups</p>
-                    <p className="text-xs" style={{ color: tk.textSec }}>Faculties & Classes</p>
-                  </div>
-                </div>
-              </GlassCard>
-            </div>
-
-            <div onClick={() => navigate('/admin/academic-calendar')} className="cursor-pointer">
-              <GlassCard className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-lg flex items-center justify-center"
-                    style={{ background: `linear-gradient(135deg, ${tk.mint}30, ${tk.mint}10)` }}>
-                    <Calendar className="w-6 h-6" style={{ color: tk.mint }} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold">Academic Calendar</p>
-                    <p className="text-xs" style={{ color: tk.textSec }}>Sessions & Terms</p>
-                  </div>
-                </div>
-              </GlassCard>
-            </div>
-          </div>
-        </motion.div>
+        <AdminWeeklyActions
+          canCreateDue={isMultiTenant
+            ? hasMultiTenantPermission('can_create_payments')
+            : hasPermission('can_create_payments')}
+          canReviewPayments={isMultiTenant
+            ? hasMultiTenantPermission('can_approve_payments')
+            : hasPermission('can_approve_payments')}
+          canSeeUnpaidMembers={isMultiTenant
+            ? hasMultiTenantPermission('can_approve_payments')
+            : hasPermission('can_approve_payments')}
+          canRecordExpense={isMultiTenant
+            ? hasMultiTenantPermission('can_manage_expenses')
+            : hasPermission('can_manage_students')}
+          pendingReviewCount={stats.pendingReview}
+            moreActions={[
+              {
+                label: 'Manage dues',
+                description: 'Edit, end, or archive existing dues.',
+                icon: <FileText className="w-5 h-5" />,
+                color: tk.mint,
+                path: '/admin/manage-dues',
+                available: isMultiTenant
+                  ? hasMultiTenantPermission('can_create_payments')
+                  : hasPermission('can_create_payments'),
+              },
+              {
+                label: 'Manage members',
+                description: 'View and update member records.',
+                icon: <Users className="w-5 h-5" />,
+                color: tk.blue,
+                path: '/admin/members',
+                available: hasPermission('can_manage_students'),
+              },
+              {
+                label: 'Scan QR',
+                description: 'Verify a member payment.',
+                icon: <QrCode className="w-5 h-5" />,
+                color: tk.purple,
+                path: '/admin/scan-qr',
+                available: isMultiTenant
+                  ? hasMultiTenantPermission('can_approve_payments')
+                  : hasPermission('can_approve_payments'),
+              },
+              {
+                label: 'Waive a payment',
+                description: 'Record an approved exemption.',
+                icon: <Edit className="w-5 h-5" />,
+                color: tk.amber,
+                path: '/admin/waive-payment',
+                available: isMultiTenant
+                  ? hasMultiTenantPermission('can_approve_payments')
+                  : hasPermission('can_approve_payments'),
+              },
+              {
+                label: 'Public donations',
+                description: 'Manage contribution settings.',
+                icon: <Heart className="w-5 h-5" />,
+                color: tk.mint,
+                path: '/admin/donation-settings',
+                available: isMultiTenant
+                  ? hasMultiTenantPermission('can_approve_payments')
+                  : hasPermission('can_approve_payments'),
+              },
+              {
+                label: 'Subscription',
+                description: 'Review your organization plan.',
+                icon: <CreditCard className="w-5 h-5" />,
+                color: tk.primary,
+                path: '/admin/billing',
+                available: true,
+              },
+            ] satisfies AdminActionItem[]}
+        />
 
         {/* ── Stats grid ────────────────────────────────────
               Six metric tiles in the same shape as the dept / faculty
@@ -837,193 +793,6 @@ export default function AdminDashboardPage() {
                 </motion.div>
               )}
             </AnimatePresence>
-          </GlassCard>
-        </motion.div>
-
-        {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8 }}
-        >
-          <GlassCard className="relative overflow-hidden">
-            <div
-              className="absolute top-0 left-0 w-full h-1 opacity-60"
-              style={{ background: `linear-gradient(90deg, ${tk.mint}, ${tk.primary}, transparent)` }}
-            />
-
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center"
-                style={{ background: `linear-gradient(135deg, ${tk.mint}30, ${tk.mint}10)` }}>
-                <Sparkles className="w-5 h-5" style={{ color: tk.mint }} />
-              </div>
-              <div>
-                <h2 className="text-xl font-bold">Quick Actions</h2>
-                <p className="text-xs" style={{ color: tk.textSec }}>Frequently used operations</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {hasPermission('can_create_payments') && (
-                <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => navigate('/admin/create-payment')}
-                  className="flex items-center gap-3 p-4 rounded-xl transition-all group"
-                  style={{
-                    background: `linear-gradient(135deg, ${tk.primary}15, ${tk.primary}05)`,
-                    border: `1px solid ${tk.primary}30`
-                  }}
-                >
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110"
-                    style={{ background: `${tk.primary}30` }}>
-                    <Plus className="w-5 h-5" style={{ color: tk.primary }} />
-                  </div>
-                  <div className="text-left">
-                    <span className="font-medium block">Create Payment</span>
-                    <span className="text-xs" style={{ color: tk.textSec }}>Add new payment type</span>
-                  </div>
-                </motion.button>
-              )}
-
-              {hasPermission('can_create_payments') && (
-                <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => navigate('/admin/manage-dues')}
-                  className="flex items-center gap-3 p-4 rounded-xl transition-all group"
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)'
-                  }}
-                >
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110"
-                    style={{ background: `${tk.mint}20` }}>
-                    <FileText className="w-5 h-5" style={{ color: tk.mint }} />
-                  </div>
-                  <div className="text-left">
-                    <span className="font-medium block">Manage Dues</span>
-                    <span className="text-xs" style={{ color: tk.textSec }}>Edit existing payment types</span>
-                  </div>
-                </motion.button>
-              )}
-
-              {hasPermission('can_approve_payments') && (
-                <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => navigate('/admin/review')}
-                  className="flex items-center gap-3 p-4 rounded-xl transition-all group relative"
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)'
-                  }}
-                >
-                  {stats.pendingReview > 0 && (
-                    <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold"
-                      style={{ background: tk.amber }}>
-                      {stats.pendingReview}
-                    </div>
-                  )}
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110"
-                    style={{ background: `${tk.amber}20` }}>
-                    <Eye className="w-5 h-5" style={{ color: tk.amber }} />
-                  </div>
-                  <div className="text-left">
-                    <span className="font-medium block">Review Payments</span>
-                    <span className="text-xs" style={{ color: tk.textSec }}>Approve or reject submissions</span>
-                  </div>
-                </motion.button>
-              )}
-
-              {hasPermission('can_manage_students') && (
-                <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => navigate('admin/members')}
-                  className="flex items-center gap-3 p-4 rounded-xl transition-all group"
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)'
-                  }}
-                >
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110"
-                    style={{ background: `${tk.mint}20` }}>
-                    <Users className="w-5 h-5" style={{ color: tk.mint }} />
-                  </div>
-                  <div className="text-left">
-                    <span className="font-medium block">Manage Students</span>
-                    <span className="text-xs" style={{ color: tk.textSec }}>View and edit student records</span>
-                  </div>
-                </motion.button>
-              )}
-
-              {hasPermission('can_manage_students') && (
-                <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => navigate('/admin/expenses')}
-                  className="flex items-center gap-3 p-4 rounded-xl transition-all group"
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)'
-                  }}
-                >
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110"
-                    style={{ background: `${tk.primary}20` }}>
-                    <BarChart3 className="w-5 h-5" style={{ color: tk.primary }} />
-                  </div>
-                  <div className="text-left">
-                    <span className="font-medium block">Expenses</span>
-                    <span className="text-xs" style={{ color: tk.textSec }}>Track class expenditures</span>
-                  </div>
-                </motion.button>
-              )}
-
-              {hasPermission('can_approve_payments') && (
-                <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => navigate('/admin/waive-payment')}
-                  className="flex items-center gap-3 p-4 rounded-xl transition-all group"
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)'
-                  }}
-                >
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110"
-                    style={{ background: `${tk.mint}20` }}>
-                    <Edit className="w-5 h-5" style={{ color: tk.mint }} />
-                  </div>
-                  <div className="text-left">
-                    <span className="font-medium block">Waive Payment</span>
-                    <span className="text-xs" style={{ color: tk.textSec }}>Grant payment exemptions</span>
-                  </div>
-                </motion.button>
-              )}
-
-              {hasPermission('can_approve_payments') && (
-                <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => navigate('/admin/donation-settings')}
-                  className="flex items-center gap-3 p-4 rounded-xl transition-all group"
-                  style={{
-                    background: `linear-gradient(135deg, ${tk.mint}10, transparent)`,
-                    border: `1px solid ${tk.mint}30`
-                  }}
-                >
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110"
-                    style={{ background: `${tk.mint}30` }}>
-                    <Heart className="w-5 h-5" style={{ color: tk.mint }} />
-                  </div>
-                  <div className="text-left">
-                    <span className="font-medium block">Public Donations</span>
-                    <span className="text-xs" style={{ color: tk.textSec }}>Manage contributions & settings</span>
-                  </div>
-                </motion.button>
-              )}
-            </div>
           </GlassCard>
         </motion.div>
 

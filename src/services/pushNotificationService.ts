@@ -300,7 +300,7 @@ class PushNotificationService {
       if (registration) {
         // Note: vibrate is part of ServiceWorkerRegistration.showNotification but not standard NotificationOptions
         await registration.showNotification(title, {
-          icon: '/icons/icon-192.png',
+          icon: '/payvexo-p-icon-192-v2.png',
           badge: '/icons/icon-72.png',
           ...options,
         });

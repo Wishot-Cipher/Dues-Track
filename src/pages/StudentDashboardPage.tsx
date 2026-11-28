@@ -33,11 +33,11 @@ import { useAppAuth as useAuth } from '@/hooks/useAppAuth';
 import { useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
 import { useAppNav } from '@/hooks/useAppNav';
 import paymentService from '@/services/paymentService';
+import { organizationService } from '@/services/organizationService';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import type { Payment, PaymentType, PaymentStats } from '@/types';
 import VerificationStatusBanner from '@/components/claims/VerificationStatusBanner';
-import VoteUrgencyBanner from '@/components/claims/VoteUrgencyBanner';
-import MyClaimStatus from '@/components/claims/MyClaimStatus';
+import VoteUrgencyBanner, { type VoteClaim } from '@/components/claims/VoteUrgencyBanner';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import PayvexoBackground from '@/components/student/dashboard/PayvexoBackground';
 import OutstandingHero from '@/components/student/dashboard/OutstandingHero';
@@ -104,6 +104,39 @@ export default function StudentDashboardPage() {
       window.history.replaceState({}, document.title);
     }
   }, [location, orgName]);
+
+  const [nextVoteClaim, setNextVoteClaim] = useState<VoteClaim | null>(null);
+  const [nextActionLoading, setNextActionLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    const memberId = mtMember?.id;
+    if (!memberId || !orgId) {
+      setNextVoteClaim(null);
+      setNextActionLoading(false);
+      return;
+    }
+
+    setNextActionLoading(true);
+    organizationService.listOpenClaimsForVoter(memberId)
+      .then((claims) => {
+        if (!active) return;
+        const mostUrgent = [...claims].sort((a, b) => {
+          const aDeadline = a.vote_deadline ? Date.parse(a.vote_deadline) : Number.POSITIVE_INFINITY;
+          const bDeadline = b.vote_deadline ? Date.parse(b.vote_deadline) : Number.POSITIVE_INFINITY;
+          return aDeadline - bDeadline;
+        })[0] ?? null;
+        setNextVoteClaim(mostUrgent ?? null);
+        setNextActionLoading(false);
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to load dashboard next action', error);
+        if (!active) return;
+        setNextVoteClaim(null);
+        setNextActionLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [mtMember?.id, orgId]);
 
   // Data
   const [loading, setLoading]           = useState(true);
@@ -232,6 +265,10 @@ export default function StudentDashboardPage() {
   const mandatoryUnpaid = useMemo(() => unpaidActive.filter((e) => e.pt.is_mandatory), [unpaidActive]);
   const unpaidCount  = mandatoryUnpaid.length;
   const receiptsCount = useMemo(() => payments.filter((p) => p.status === 'approved').length, [payments]);
+  const needsRoleVerification = Boolean(mtMember?.admin_records?.some(
+    (admin) => admin.is_active &&
+      !['email_verified', 'document_verified', 'admin_verified', 'member_confirmed'].includes(admin.verification_status || ''),
+  ));
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -239,56 +276,6 @@ export default function StudentDashboardPage() {
       <PayvexoBackground theme={theme} />
 
       <main className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-24 space-y-5">
-
-        {/* ── Alert rail: welcome / verify-prompt / claim / vote-urgency
-            compressed into one tight stack with shared small gap (space-y-2
-            instead of each one inheriting the page's space-y-5). They were
-            each reading at full hero-weight before the actual hero — this
-            keeps them visible but visually subordinate. ── */}
-        <div className="space-y-2">
-          <AnimatePresence>
-            {welcomeOrg && (
-              <motion.div
-                initial={{ opacity: 0, y: -12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                className="rounded-2xl px-4 py-2.5 flex items-center gap-3"
-                style={{
-                  background: theme === 'light' ? '#E6FAEF' : 'rgba(48,255,172,0.10)',
-                  border: `1px solid ${theme === 'light' ? '#B8EED4' : 'rgba(48,255,172,0.22)'}`,
-                }}
-              >
-                <Sparkles className="w-4 h-4 shrink-0" style={{ color: dt.mint }} />
-                <p className="text-[13px] flex-1" style={{ color: dt.text }}>
-                  Welcome to <span className="font-bold">{welcomeOrg || 'your organization'}</span>! You're all set up.
-                </p>
-                <button onClick={() => setWelcomeOrg(null)} className="text-xs font-bold" style={{ color: dt.mint }}>
-                  Got it
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {mtMember?.admin_records?.some(
-            (a) => a.is_active &&
-              !['email_verified', 'document_verified', 'admin_verified', 'member_confirmed'].includes(a.verification_status || '')
-          ) && (
-            <button
-              onClick={() => go('/verify-email')}
-              className="w-full rounded-2xl px-4 py-2.5 flex items-center gap-3 text-left"
-              style={{ background: 'rgba(255,104,3,0.10)', border: '1px solid rgba(255,104,3,0.30)' }}
-            >
-              <AlertCircle className="w-4 h-4 shrink-0" style={{ color: '#FF6803' }} />
-              <p className="text-[13px] flex-1" style={{ color: dt.text }}>
-                <span className="font-bold" style={{ color: '#FF6803' }}>Verify your role</span> to unlock dues, events &amp; payouts
-              </p>
-              <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: '#FF6803' }} />
-            </button>
-          )}
-
-          <MyClaimStatus />
-          <VoteUrgencyBanner orgSlug={orgSlug} />
-        </div>
 
         {/* Greeting */}
         <header className="flex items-start justify-between gap-3 px-1 sm:px-0">
@@ -319,24 +306,50 @@ export default function StudentDashboardPage() {
           memberId={memberLoginId || null}
         />
 
-        {/* Verification banner */}
-        <ThemedPanel theme={theme}>
-          <VerificationStatusBanner />
-        </ThemedPanel>
-
-        {/* Share class link */}
-        {orgSlug && groupId && mtMember?.id && (
-          <ShareClassLinkCard
-            theme={theme}
-            memberId={mtMember.id}
-            groupId={groupId}
-            orgSlug={orgSlug}
-            className={mtMember?.group?.name}
-            orgName={orgName}
-          />
+        {/* Only one action surface is shown; the balance stays above it. */}
+        {!nextActionLoading && (
+          <section aria-label="Next action">
+            {needsRoleVerification ? (
+              <button
+                onClick={() => go('/verify-email')}
+                className="w-full rounded-2xl px-4 py-3 flex items-center gap-3 text-left"
+                style={{ background: 'rgba(255,104,3,0.10)', border: '1px solid rgba(255,104,3,0.30)' }}
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" style={{ color: '#FF6803' }} />
+                <p className="text-[13px] flex-1" style={{ color: dt.text }}>
+                  <span className="font-bold" style={{ color: '#FF6803' }}>Verify your role</span>
+                  {' '}to unlock dues, events and payouts
+                </p>
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: '#FF6803' }} />
+              </button>
+            ) : nextVoteClaim ? (
+              <VoteUrgencyBanner orgSlug={orgSlug} claim={nextVoteClaim} />
+            ) : welcomeOrg ? (
+              <AnimatePresence>
+                <motion.div
+                  initial={{ opacity: 0, y: -12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  className="rounded-2xl px-4 py-3 flex items-center gap-3"
+                  style={{
+                    background: theme === 'light' ? '#E6FAEF' : 'rgba(48,255,172,0.10)',
+                    border: `1px solid ${theme === 'light' ? '#B8EED4' : 'rgba(48,255,172,0.22)'}`,
+                  }}
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" style={{ color: dt.mint }} />
+                  <p className="text-[13px] flex-1" style={{ color: dt.text }}>
+                    Welcome to <span className="font-bold">{welcomeOrg}</span>! You're all set up.
+                  </p>
+                  <button onClick={() => setWelcomeOrg(null)} className="text-xs font-bold" style={{ color: dt.mint }}>
+                    Got it
+                  </button>
+                </motion.div>
+              </AnimatePresence>
+            ) : (
+              <VerificationStatusBanner />
+            )}
+          </section>
         )}
-
-     
 
         {/* ── The Ledger zone ───────────────────────────────────────
             DueNextList, OptionalContributions, and EventsSection used
@@ -388,6 +401,18 @@ export default function StudentDashboardPage() {
             />
           </div>
         </div>
+
+        {/* Share link is useful, but secondary to current dues and events. */}
+        {orgSlug && groupId && mtMember?.id && (
+          <ShareClassLinkCard
+            theme={theme}
+            memberId={mtMember.id}
+            groupId={groupId}
+            orgSlug={orgSlug}
+            className={mtMember?.group?.name}
+            orgName={orgName}
+          />
+        )}
 
         {/* Quick actions */}
         <div>
@@ -584,36 +609,6 @@ export default function StudentDashboardPage() {
         </div>
       </main>
     </div>
-  );
-}
-
-// ── ThemedPanel ───────────────────────────────────────────────────────────────
-function ThemedPanel({
-  theme,
-  delay = 0,
-  children,
-}: {
-  theme: 'light' | 'dark';
-  delay?: number;
-  children: React.ReactNode;
-}) {
-  const dt = getDashboardTokens(theme);
-  return (
-    <motion.section
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay }}
-      className="rounded-3xl overflow-hidden"
-      style={{
-        background: dt.card,
-        border: `1px solid ${dt.cardBorder}`,
-        boxShadow: theme === 'light'
-          ? '0 1px 0 rgba(255,255,255,0.7) inset, 0 6px 24px -12px rgba(15,7,3,0.08)'
-          : '0 1px 0 rgba(255,255,255,0.02) inset',
-      }}
-    >
-      {children}
-    </motion.section>
   );
 }
 

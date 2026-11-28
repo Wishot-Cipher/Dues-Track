@@ -19,22 +19,29 @@ import { organizationService } from '@/services/organizationService';
 import { useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 
-interface Claim {
+export interface VoteClaim {
   id: string;
   full_name: string;
   position_title: string;
   votes_required: number;
   votes_received: number;
+  vote_deadline?: string | null;
   // Tier hints — populated from the claim row, used to label what
   // kind of role the voter is being asked to confirm. Without this
   // the banner reads identically for a class-rep claim and a
   // faculty-treasurer claim, which is confusing.
-  claimed_scope?: 'org' | 'unit' | 'group';
+  claimed_scope?: string;
   claimed_group_id?: string | null;
   claimed_unit_group_id?: string | null;
 }
 
-export default function VoteUrgencyBanner({ orgSlug: orgSlugProp }: { orgSlug?: string }) {
+export default function VoteUrgencyBanner({
+  orgSlug: orgSlugProp,
+  claim: suppliedClaim,
+}: {
+  orgSlug?: string;
+  claim?: VoteClaim | null;
+}) {
   const { user } = useMultiTenantAuth();
   const { orgSlug: orgSlugParam } = useParams<{ orgSlug: string }>();
   const navigate = useNavigate();
@@ -44,10 +51,11 @@ export default function VoteUrgencyBanner({ orgSlug: orgSlugProp }: { orgSlug?: 
   const orgSlug = orgSlugProp || orgSlugParam;
   const memberId = user?.id;
 
-  const [claims, setClaims] = useState<Claim[]>([]);
+  const [claims, setClaims] = useState<VoteClaim[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (suppliedClaim !== undefined) return;
     let active = true;
     if (!memberId) {
       setClaims([]);
@@ -58,7 +66,7 @@ export default function VoteUrgencyBanner({ orgSlug: orgSlugProp }: { orgSlug?: 
     organizationService.listOpenClaimsForVoter(memberId)
       .then((list) => {
         if (!active) return;
-        setClaims(list as Claim[]);
+        setClaims(list as VoteClaim[]);
         setLoading(false);
       })
       .catch(() => {
@@ -67,12 +75,17 @@ export default function VoteUrgencyBanner({ orgSlug: orgSlugProp }: { orgSlug?: 
         setLoading(false);
       });
     return () => { active = false; };
-  }, [memberId]);
+  }, [memberId, suppliedClaim]);
 
-  if (loading || claims.length === 0) return null;
+  const visibleClaims = suppliedClaim === undefined
+    ? claims
+    : suppliedClaim
+      ? [suppliedClaim]
+      : [];
+  if ((loading && suppliedClaim === undefined) || visibleClaims.length === 0) return null;
 
-  const top = claims[0];
-  const extra = claims.length - 1;
+  const top = visibleClaims[0];
+  const extra = visibleClaims.length - 1;
   const pct = Math.min(100, Math.round((top.votes_received / Math.max(1, top.votes_required)) * 100));
 
   const handleReview = () => {

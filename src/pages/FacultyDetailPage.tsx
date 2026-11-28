@@ -35,6 +35,8 @@ import {
   Users,
 } from 'lucide-react';
 import PageWrapper from '@/components/ui/PageWrapper';
+import Pagination from '@/components/ui/Pagination';
+import { usePagination } from '@/hooks/usePagination';
 import CopyInviteLink from '@/components/ui/CopyInviteLink';
 import { organizationService } from '@/services/organizationService';
 import TrustBadge from '@/components/trust/TrustBadge';
@@ -249,6 +251,12 @@ export default function FacultyDetailPage() {
         (g.description ?? '').toLowerCase().includes(q)
     );
   }, [children, query]);
+  const { page, setPage, pageItems, pageCount, range, total } = usePagination(filtered, 12);
+
+  useEffect(() => {
+    setPage(1);
+    setQuery('');
+  }, [orgSlug, facultyShortName, setPage]);
 
   const goToRegister = () => {
     if (!orgSlug || !facultyShortName) return;
@@ -436,7 +444,10 @@ export default function FacultyDetailPage() {
                 style={{ color: t.textTer }} />
               <input
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
                 placeholder={`Search ${groupLabelPlural.toLowerCase()}…`}
                 className="w-full pl-9 pr-3 py-2 rounded-xl text-sm outline-none"
                 style={{
@@ -488,8 +499,8 @@ export default function FacultyDetailPage() {
               )}
             </div>
           ) : (
-            <div className="p-3">
-              {filtered.map((g, i) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 sm:p-4">
+              {pageItems.map((g, i) => (
                 <ChildRow
                   key={g.id}
                   group={g}
@@ -509,6 +520,18 @@ export default function FacultyDetailPage() {
                 />
               ))}
             </div>
+          )}
+          {pageCount > 1 && (
+            <Pagination
+              page={page}
+              pageCount={pageCount}
+              onChange={setPage}
+              range={range}
+              total={total}
+              noun={groupLabelPlural.toLowerCase()}
+              tokens={t}
+              className="px-4 pb-4"
+            />
           )}
         </motion.div>
       </div>
@@ -535,10 +558,11 @@ function ChildRow({
       onClick={onClick}
       onHoverStart={() => setHovered(true)}
       onHoverEnd={() => setHovered(false)}
-      className="w-full text-left flex items-center gap-4 px-4 py-3.5 rounded-2xl transition-all"
+      className="w-full text-left flex items-center gap-4 p-4 rounded-2xl transition-all"
       style={{
-        background: hovered ? t.cardHover : 'transparent',
-        border: `1px solid ${hovered ? t.primaryRing : 'transparent'}`,
+        background: hovered ? t.cardHover : t.input,
+        border: `1px solid ${hovered ? t.primaryRing : t.inputBorder}`,
+        boxShadow: t.shadow,
       }}
       whileTap={{ scale: 0.987 }}
       initial={{ opacity: 0, x: -8 }}

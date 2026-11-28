@@ -57,8 +57,8 @@ export async function sendPushToUser(
     const body = JSON.stringify({
       title: payload.title,
       body: payload.body,
-      icon: '/icon-512.png',
-      badge: '/icon-192.png',
+      icon: '/payvexo-p-icon-512-v2.png',
+      badge: '/payvexo-p-icon-192-v2.png',
       url: payload.url || '/notifications',
       tag: payload.tag || 'general',
       timestamp: Date.now(),

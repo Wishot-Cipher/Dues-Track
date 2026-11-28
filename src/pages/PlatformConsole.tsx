@@ -35,7 +35,8 @@ import {
 } from '@/services/platformAdminService';
 import { useToast } from '@/hooks/useToast';
 import { Communications } from '@/components/platform/PlatformComms';
-import Pagination, { usePagination } from '@/components/ui/Pagination';
+import Pagination from '@/components/ui/Pagination';
+import { usePagination } from '@/hooks/usePagination';
 
 const naira = (kobo: number) => '₦' + Math.round((kobo || 0) / 100).toLocaleString();
 

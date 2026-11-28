@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
-import { colors } from '@/config/colors';
+import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 interface DropdownOption {
   value: string;
@@ -49,6 +49,7 @@ export default function ProfessionalDropdown({
   maxHeight = 280,
   clearable = false,
 }: ProfessionalDropdownProps) {
+  const theme = useThemeTokens();
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -218,16 +219,19 @@ export default function ProfessionalDropdown({
   // Variant styles
   const variantStyles = {
     default: {
-      base: 'bg-white/5 border border-white/10 hover:border-white/20',
+      base: 'border',
       focus: 'focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/20',
+      style: { background: theme.overlay, borderColor: theme.inputBorder },
     },
     filled: {
-      base: 'bg-white/10 border-transparent hover:bg-white/15',
-      focus: 'focus-within:bg-white/5 focus-within:ring-2 focus-within:ring-orange-500/20',
+      base: 'border border-transparent',
+      focus: 'focus-within:ring-2 focus-within:ring-orange-500/20',
+      style: { background: theme.cardHover, borderColor: 'transparent' },
     },
     outlined: {
-      base: 'bg-transparent border-2 border-white/20 hover:border-white/30',
+      base: 'border-2',
       focus: 'focus-within:border-orange-500',
+      style: { background: 'transparent', borderColor: theme.inputBorder },
     },
   };
 
@@ -239,7 +243,7 @@ export default function ProfessionalDropdown({
     <div className={`relative ${className}`} ref={dropdownRef}>
       {/* Label */}
       {label && (
-        <label className="block text-sm font-medium text-white mb-2">
+        <label className="block text-sm font-medium mb-2" style={{ color: theme.text }}>
           {label}
         </label>
       )}
@@ -260,13 +264,11 @@ export default function ProfessionalDropdown({
           ${error ? 'border-red-500 focus-within:border-red-500 focus-within:ring-red-500/20' : ''}
           ${isOpen ? 'ring-2 ring-orange-500/20 border-orange-500' : ''}
         `}
-        style={{ 
-          color: hasValue ? 'white' : colors.textSecondary,
-        }}
+        style={{ ...currentVariant.style, color: hasValue ? theme.text : theme.textTer }}
       >
         <div className="flex items-center gap-3 flex-1 min-w-0">
           {icon && (
-            <span className={`${currentSize.iconSize} shrink-0`} style={{ color: colors.primary }}>
+            <span className={`${currentSize.iconSize} shrink-0`} style={{ color: theme.primary }}>
               {icon}
             </span>
           )}
@@ -281,16 +283,17 @@ export default function ProfessionalDropdown({
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               onClick={handleClear}
-              className="p-1 rounded-full hover:bg-white/10 transition-colors"
+              className="p-1 rounded-full transition-colors"
+              style={{ color: theme.textSec }}
             >
-              <X className="w-4 h-4" style={{ color: colors.textSecondary }} />
+              <X className="w-4 h-4" />
             </motion.span>
           )}
           <motion.span
             animate={{ rotate: isOpen ? 180 : 0 }}
             transition={{ duration: 0.2 }}
           >
-            <ChevronDown className="w-5 h-5" style={{ color: colors.textSecondary }} />
+            <ChevronDown className="w-5 h-5" style={{ color: theme.textSec }} />
           </motion.span>
         </div>
       </motion.button>
@@ -319,18 +322,19 @@ export default function ProfessionalDropdown({
               left: menuRect.left,
               width: menuRect.width,
               zIndex: 9999,
-              background: 'linear-gradient(180deg, #1A1A2E 0%, #16162A 100%)',
-              border: '1px solid rgba(255, 107, 53, 0.2)',
-              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 107, 53, 0.1)',
+              background: theme.isLight ? '#FFFFFF' : '#1A0E09',
+              color: theme.text,
+              border: `1px solid ${theme.inputBorder}`,
+              boxShadow: theme.shadowLg,
             }}
           >
             {/* Search Input */}
             {searchable && (
-              <div className="p-3 border-b border-white/10">
+              <div className="p-3" style={{ borderBottom: `1px solid ${theme.divider}` }}>
                 <div className="relative">
                   <Search 
                     className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" 
-                    style={{ color: colors.textSecondary }}
+                    style={{ color: theme.textSec }}
                   />
                   <input
                     ref={searchInputRef}
@@ -341,8 +345,12 @@ export default function ProfessionalDropdown({
                       setHighlightedIndex(0);
                     }}
                     placeholder="Search..."
-                    className="w-full pl-10 pr-4 py-2 text-sm rounded-lg bg-white/5 border border-white/10 
-                             text-white placeholder-gray-500 focus:outline-none focus:border-orange-500/50"
+                    className="w-full pl-10 pr-4 py-2 text-sm rounded-lg border placeholder:opacity-60 focus:outline-none focus:border-orange-500/50"
+                    style={{
+                      background: theme.input,
+                      borderColor: theme.inputBorder,
+                      color: theme.text,
+                    }}
                   />
                 </div>
               </div>
@@ -354,7 +362,7 @@ export default function ProfessionalDropdown({
               style={{ maxHeight }}
             >
               {filteredOptions.length === 0 ? (
-                <div className="py-8 text-center" style={{ color: colors.textSecondary }}>
+                <div className="py-8 text-center" style={{ color: theme.textSec }}>
                   <p className="text-sm">No options found</p>
                 </div>
               ) : (
@@ -364,15 +372,18 @@ export default function ProfessionalDropdown({
                     type="button"
                     onClick={() => !option.disabled && handleSelect(option.value)}
                     disabled={option.disabled}
-                    whileHover={{ backgroundColor: 'rgba(255, 255, 255, 0.05)' }}
+                    whileHover={{ backgroundColor: theme.overlay }}
                     className={`
                       w-full flex items-center gap-3 px-4 py-3 text-left transition-colors
                       ${option.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
-                      ${highlightedIndex === index ? 'bg-white/10' : ''}
-                      ${isSelected(option.value) ? 'bg-orange-500/10' : ''}
                     `}
                     style={{
-                      borderBottom: index < filteredOptions.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
+                      background: isSelected(option.value)
+                        ? theme.primarySoft
+                        : highlightedIndex === index
+                          ? theme.overlay
+                          : 'transparent',
+                      borderBottom: index < filteredOptions.length - 1 ? `1px solid ${theme.divider}` : 'none',
                     }}
                   >
                     {/* Selection indicator */}
@@ -382,30 +393,28 @@ export default function ProfessionalDropdown({
                         transition-all duration-200
                         ${isSelected(option.value) 
                           ? 'bg-orange-500 text-white' 
-                          : 'border border-white/20'
+                          : 'border'
                         }
                       `}
+                      style={isSelected(option.value) ? undefined : { borderColor: theme.inputBorder }}
                     >
                       {isSelected(option.value) && <Check className="w-3.5 h-3.5" />}
                     </div>
 
                     {/* Option icon */}
                     {option.icon && (
-                      <span className="w-5 h-5 shrink-0" style={{ color: colors.primary }}>
+                      <span className="w-5 h-5 shrink-0" style={{ color: theme.primary }}>
                         {option.icon}
                       </span>
                     )}
 
                     {/* Option content */}
                     <div className="flex-1 min-w-0">
-                      <p className={`
-                        truncate font-medium
-                        ${isSelected(option.value) ? 'text-orange-400' : 'text-white'}
-                      `}>
+                      <p className="truncate font-medium" style={{ color: isSelected(option.value) ? theme.primary : theme.text }}>
                         {option.label}
                       </p>
                       {option.description && (
-                        <p className="text-xs truncate mt-0.5" style={{ color: colors.textSecondary }}>
+                        <p className="text-xs truncate mt-0.5" style={{ color: theme.textSec }}>
                           {option.description}
                         </p>
                       )}
@@ -417,26 +426,27 @@ export default function ProfessionalDropdown({
 
             {/* Multi-select footer */}
             {multiple && filteredOptions.length > 0 && (
-              <div 
-                className="px-4 py-3 border-t border-white/10 flex items-center justify-between"
-                style={{ background: 'rgba(0,0,0,0.2)' }}
+              <div
+                className="px-4 py-3 border-t flex items-center justify-between"
+                style={{ background: theme.cardHover, borderColor: theme.divider }}
               >
-                <span className="text-sm" style={{ color: colors.textSecondary }}>
+                <span className="text-sm" style={{ color: theme.textSec }}>
                   {Array.isArray(value) ? value.length : 0} of {options.length} selected
                 </span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => onChange(options.filter(o => !o.disabled).map(o => o.value))}
-                    className="text-xs px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white transition-colors"
+                    className="text-xs px-3 py-1 rounded-lg transition-colors"
+                    style={{ background: theme.overlay, color: theme.text }}
                   >
                     Select All
                   </button>
                   <button
                     type="button"
                     onClick={() => onChange([])}
-                    className="text-xs px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
-                    style={{ color: colors.textSecondary }}
+                    className="text-xs px-3 py-1 rounded-lg transition-colors"
+                    style={{ background: theme.overlay, color: theme.textSec }}
                   >
                     Clear
                   </button>
@@ -450,8 +460,7 @@ export default function ProfessionalDropdown({
 
       {/* Helper/Error Text */}
       {(error || helperText) && (
-        <p className={`mt-2 text-sm ${error ? 'text-red-400' : ''}`} 
-           style={{ color: error ? undefined : colors.textSecondary }}>
+        <p className="mt-2 text-sm" style={{ color: error ? theme.danger : theme.textSec }}>
           {error || helperText}
         </p>
       )}

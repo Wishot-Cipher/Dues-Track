@@ -106,6 +106,13 @@ const ADMIN_GROUP_ORDER: Array<{ id: NonNullable<NavItem['adminGroup']>; label: 
   { id: 'org', label: 'Organisation' },
 ];
 
+const ADMIN_FREQUENT_PATHS = new Set([
+  '/admin/create-payment',
+  '/admin/review',
+  '/admin/collected',
+  '/admin/expenses',
+]);
+
 /* ─────────────────────── component ─────────────────────── */
 export default function OrgLayout() {
   const { orgSlug } = useParams<{ orgSlug: string }>();
@@ -130,8 +137,10 @@ export default function OrgLayout() {
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showAdminSubmenu, setShowAdminSubmenu] = useState(false);
+  const [showMoreAdminNav, setShowMoreAdminNav] = useState<boolean | null>(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
+  const [showMoreSheetAdminTools, setShowMoreSheetAdminTools] = useState<boolean | null>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   // The floating-panel itself is rendered via portal at document.body,
   // so a click inside the panel reads as "outside profileRef" without
@@ -264,9 +273,40 @@ export default function OrgLayout() {
   // Close admin submenu on route change
   useEffect(() => {
     setShowAdminSubmenu(false);
+    setShowMoreAdminNav(null);
+    setShowMoreSheetAdminTools(null);
     setShowProfileMenu(false);
     setShowMoreSheet(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!showMoreSheet && !showProfileMenu) return;
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const html = document.documentElement;
+    const previousBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+    const previousHtmlOverflow = html.style.overflow;
+
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    return () => {
+      body.style.position = previousBodyStyles.position;
+      body.style.top = previousBodyStyles.top;
+      body.style.width = previousBodyStyles.width;
+      body.style.overflow = previousBodyStyles.overflow;
+      html.style.overflow = previousHtmlOverflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, [showMoreSheet, showProfileMenu]);
 
   // If the mapped `user` lacks `level`, try to fetch it from organization_members.
   useEffect(() => {
@@ -419,7 +459,7 @@ export default function OrgLayout() {
     // where their class's money went, not just a lump "Collected"
     // total. The page is own-tier scoped (a class's subtree is just
     // itself, so it shows exactly that class's finances).
-    { path: '/admin/collected', label: 'Finance', icon: <PieChart size={20} />, section: 'admin', hideOnMobile: true, permission: 'can_approve_payments', adminGroup: 'money' },
+    { path: '/admin/collected', label: 'Unpaid members', icon: <PieChart size={20} />, section: 'admin', hideOnMobile: true, permission: 'can_approve_payments', adminGroup: 'money' },
     // Waive — needed by EVERY tier of exec. A class rep waives a
     // class due for one of their students; a dept exec waives a
     // dept due for any member under them; same for faculty + org.
@@ -518,8 +558,14 @@ export default function OrgLayout() {
   // sheet that opens when the center FAB is tapped.
   // For admins: all secondary admin routes.
   // For members: useful shortcuts (settings, password, sign-out).
+  const mobileExecQuickActions = showAdmin
+    ? adminNav.filter((item) => ADMIN_FREQUENT_PATHS.has(item.path))
+    : [];
   const moreSheetItems: NavItem[] = showAdmin
-    ? adminNav.filter(item => !['/admin/dashboard', '/admin/members', '/admin/review', '/admin/manage-dues'].includes(item.path))
+    ? adminNav.filter(item =>
+      !['/admin/dashboard', '/admin/members', '/admin/review', '/admin/manage-dues'].includes(item.path) &&
+      !ADMIN_FREQUENT_PATHS.has(item.path)
+    )
     : [
       { path: '/groups', label: organization.group_label_plural || 'Groups', icon: <Users size={20} />, section: 'member' },
       { path: '/tickets', label: 'Tickets', icon: <TicketIcon size={20} />, section: 'member' },
@@ -527,6 +573,44 @@ export default function OrgLayout() {
       { path: '/settings', label: 'Settings', icon: <Settings size={20} />, section: 'member' },
       { path: '/change-password', label: 'Change Password', icon: <UserCog size={20} />, section: 'member' },
     ];
+  const moreAdminToolsActive = moreSheetItems.some((item) => isActive(item.path));
+  const moreSheetAdminToolsOpen = showMoreSheetAdminTools ?? moreAdminToolsActive;
+
+  const renderAdminDropdownLink = (item: NavItem) => (
+    <Link
+      key={item.path}
+      to={`${basePath}${item.path}`}
+      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all"
+      style={{
+        color: isActive(item.path) ? tk.text : tk.textSec,
+        background: item.isBilling
+          ? `linear-gradient(135deg, ${tk.amber}14, ${tk.primary}0A)`
+          : isActive(item.path) ? tk.primarySoft : 'transparent',
+        border: item.isBilling
+          ? `1px solid ${tk.amber}28`
+          : '1px solid transparent',
+      }}
+      onClick={() => setShowAdminSubmenu(false)}
+    >
+      <span style={{ color: item.isBilling ? tk.amber : isActive(item.path) ? tk.primary : tk.textTer }}>
+        {item.icon}
+      </span>
+      <span className="flex-1">{item.label}</span>
+      {item.isBilling && (
+        <span
+          className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
+          style={{ background: `${tk.amber}20`, color: tk.amber, border: `1px solid ${tk.amber}35` }}
+        >
+          Pro
+        </span>
+      )}
+      {isActive(item.path) && !item.isBilling && (
+        <motion.div layoutId="admin-check" className="ml-auto">
+          <CheckCircle2 size={14} style={{ color: tk.primary }} />
+        </motion.div>
+      )}
+    </Link>
+  );
 
   const handleLogout = async () => {
     setShowLogoutModal(false);
@@ -715,7 +799,7 @@ export default function OrgLayout() {
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: -8, scale: 0.96 }}
                             transition={{ duration: 0.15, ease: 'easeOut' }}
-                            className="absolute top-full mt-2 left-0 w-60 rounded-2xl overflow-hidden z-50"
+                            className="absolute top-full mt-2 left-0 w-60 rounded-2xl max-h-[80vh] overflow-y-auto z-50"
                             style={{
                               // Theme-aware. Was `glass.strong` (dark
                               // glassy ember) which read as a dark
@@ -730,55 +814,78 @@ export default function OrgLayout() {
                             }}
                           >
                             <div className="p-1.5">
-                              {ADMIN_GROUP_ORDER.map((g) => {
-                                const items = adminNav.filter((i) => (i.adminGroup ?? 'overview') === g.id);
-                                if (items.length === 0) return null;
-                                return (
-                                  <div key={g.id} className="mb-1.5 last:mb-0">
-                                    <p
-                                      className="px-3.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.14em]"
-                                      style={{ color: tk.textTer }}
-                                    >
-                                      {g.label}
+                              {(() => {
+                                const overview = adminNav.filter((item) => item.adminGroup === 'overview');
+                                return overview.length > 0 ? (
+                                  <div className="mb-1.5">
+                                    <p className="px-3.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: tk.textTer }}>
+                                      Overview
                                     </p>
-                                    {items.map(item => (
-                                      <Link
-                                        key={item.path}
-                                        to={`${basePath}${item.path}`}
-                                        className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all"
-                                        style={{
-                                          color: isActive(item.path) ? tk.text : tk.textSec,
-                                          background: item.isBilling
-                                            ? `linear-gradient(135deg, ${tk.amber}14, ${tk.primary}0A)`
-                                            : isActive(item.path) ? tk.primarySoft : 'transparent',
-                                          border: item.isBilling
-                                            ? `1px solid ${tk.amber}28`
-                                            : '1px solid transparent',
-                                        }}
-                                        onClick={() => setShowAdminSubmenu(false)}
-                                      >
-                                        <span style={{ color: item.isBilling ? tk.amber : isActive(item.path) ? tk.primary : tk.textTer }}>
-                                          {item.icon}
-                                        </span>
-                                        <span className="flex-1">{item.label}</span>
-                                        {item.isBilling && (
-                                          <span
-                                            className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
-                                            style={{ background: `${tk.amber}20`, color: tk.amber, border: `1px solid ${tk.amber}35` }}
-                                          >
-                                            Pro
-                                          </span>
-                                        )}
-                                        {isActive(item.path) && !item.isBilling && (
-                                          <motion.div layoutId="admin-check" className="ml-auto">
-                                            <CheckCircle2 size={14} style={{ color: tk.primary }} />
-                                          </motion.div>
-                                        )}
-                                      </Link>
-                                    ))}
+                                    {overview.map(renderAdminDropdownLink)}
+                                  </div>
+                                ) : null;
+                              })()}
+
+                              {adminNav.some((item) => ADMIN_FREQUENT_PATHS.has(item.path)) && (
+                                <div className="mb-1.5">
+                                  <p className="px-3.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: tk.textTer }}>
+                                    Weekly jobs
+                                  </p>
+                                  {adminNav.filter((item) => ADMIN_FREQUENT_PATHS.has(item.path)).map(renderAdminDropdownLink)}
+                                </div>
+                              )}
+
+                              {adminNav.some((item) => !ADMIN_FREQUENT_PATHS.has(item.path) && item.adminGroup !== 'overview') && (() => {
+                                const moreItems = adminNav.filter((item) =>
+                                  !ADMIN_FREQUENT_PATHS.has(item.path) && item.adminGroup !== 'overview'
+                                );
+                                const hasActiveMore = moreItems.some((item) => isActive(item.path));
+                                const moreOpen = showMoreAdminNav ?? hasActiveMore;
+                                return (
+                                  <div className="mt-1">
+                                    <button
+                                      type="button"
+                                      aria-expanded={moreOpen}
+                                      onClick={() => setShowMoreAdminNav(!moreOpen)}
+                                      className="w-full cursor-pointer flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                                      style={{
+                                        color: hasActiveMore ? tk.primary : tk.textSec,
+                                        background: moreOpen ? tk.primarySoft : 'transparent',
+                                      }}
+                                    >
+                                      <span>More</span>
+                                      <motion.span animate={{ rotate: moreOpen ? 180 : 0 }} transition={{ duration: 0.18 }}>
+                                        <ChevronDown size={14} style={{ color: tk.textTer }} />
+                                      </motion.span>
+                                    </button>
+                                    <AnimatePresence initial={false}>
+                                      {moreOpen && (
+                                        <motion.div
+                                          key="admin-more-items"
+                                          initial={{ height: 0, opacity: 0 }}
+                                          animate={{ height: 'auto', opacity: 1 }}
+                                          exit={{ height: 0, opacity: 0 }}
+                                          transition={{ duration: 0.2, ease: 'easeInOut' }}
+                                          className="overflow-hidden"
+                                        >
+                                          {ADMIN_GROUP_ORDER.filter((group) => group.id !== 'overview').map((group) => {
+                                            const items = moreItems.filter((item) => (item.adminGroup ?? 'overview') === group.id);
+                                            if (items.length === 0) return null;
+                                            return (
+                                              <div key={group.id} className="mb-1.5">
+                                                <p className="px-3.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: tk.textTer }}>
+                                                  {group.label}
+                                                </p>
+                                                {items.map(renderAdminDropdownLink)}
+                                              </div>
+                                            );
+                                          })}
+                                        </motion.div>
+                                      )}
+                                    </AnimatePresence>
                                   </div>
                                 );
-                              })}
+                              })()}
                             </div>
                           </motion.div>
                         </>
@@ -1352,25 +1459,89 @@ export default function OrgLayout() {
                   Structure · Org); flat on the member side. */}
                 <div className="px-3 pb-3">
                   {showAdmin ? (
-                    ADMIN_GROUP_ORDER.map((g) => {
-                      const items = moreSheetItems.filter((i) => (i.adminGroup ?? 'overview') === g.id);
-                      if (items.length === 0) return null;
-                      return (
-                        <div key={g.id} className="mb-3 last:mb-0">
+                    <>
+                      {mobileExecQuickActions.length > 0 && (
+                        <div className="mb-3">
                           <p
                             className="px-1.5 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em]"
                             style={{ color: tk.textTer }}
                           >
-                            {g.label}
+                            Weekly jobs
                           </p>
                           <div className="grid grid-cols-2 gap-2">
-                            {items.map(item => (
-                              <MoreSheetTile key={item.path} item={item} basePath={basePath} isActive={isActive(item.path)} onClose={() => setShowMoreSheet(false)} />
+                            {mobileExecQuickActions.map((item) => (
+                              <MoreSheetTile
+                                key={item.path}
+                                item={item}
+                                basePath={basePath}
+                                isActive={isActive(item.path)}
+                                onClose={() => setShowMoreSheet(false)}
+                              />
                             ))}
                           </div>
                         </div>
-                      );
-                    })
+                      )}
+                      {moreSheetItems.length > 0 && (
+                        <div>
+                          <button
+                            type="button"
+                            aria-expanded={moreSheetAdminToolsOpen}
+                            onClick={() => setShowMoreSheetAdminTools(!moreSheetAdminToolsOpen)}
+                            className="w-full flex items-center justify-between rounded-xl px-2 py-3 text-sm font-semibold"
+                            style={{
+                              color: moreAdminToolsActive ? tk.primary : tk.textSec,
+                              background: moreSheetAdminToolsOpen ? tk.overlay : 'transparent',
+                            }}
+                          >
+                            {moreSheetAdminToolsOpen ? 'Hide other tools' : 'See more admin tools'}
+                            <motion.span
+                              animate={{ rotate: moreSheetAdminToolsOpen ? 180 : 0 }}
+                              transition={{ duration: 0.18 }}
+                            >
+                              <ChevronDown size={16} style={{ color: tk.textTer }} />
+                            </motion.span>
+                          </button>
+                          <AnimatePresence initial={false}>
+                            {moreSheetAdminToolsOpen && (
+                              <motion.div
+                                key="mobile-admin-more-tools"
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.2, ease: 'easeInOut' }}
+                                className="overflow-hidden"
+                              >
+                                {ADMIN_GROUP_ORDER.map((g) => {
+                                  const items = moreSheetItems.filter((i) => (i.adminGroup ?? 'overview') === g.id);
+                                  if (items.length === 0) return null;
+                                  return (
+                                    <div key={g.id} className="mb-3 last:mb-0">
+                                      <p
+                                        className="px-1.5 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em]"
+                                        style={{ color: tk.textTer }}
+                                      >
+                                        {g.label}
+                                      </p>
+                                      <div className="grid grid-cols-2 gap-2">
+                                        {items.map(item => (
+                                          <MoreSheetTile
+                                            key={item.path}
+                                            item={item}
+                                            basePath={basePath}
+                                            isActive={isActive(item.path)}
+                                            onClose={() => setShowMoreSheet(false)}
+                                          />
+                                        ))}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <div className="grid grid-cols-2 gap-2">
                       {moreSheetItems.map(item => (

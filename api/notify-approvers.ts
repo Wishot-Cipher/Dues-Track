@@ -219,8 +219,8 @@ export default async function handler(req: any, res: any) {
             const pushPayload = JSON.stringify({
               title: `💰 New Payment - ${paymentTypeName}`,
               body: `${memberName} submitted ${formattedAmount}. Tap to review.`,
-              icon: '/icon-512.png',
-              badge: '/icon-192.png',
+              icon: '/payvexo-p-icon-512-v2.png',
+              badge: '/payvexo-p-icon-192-v2.png',
               url: reviewLink,
               tag: `new-payment:${paymentId}`,
             });

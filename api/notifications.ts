@@ -162,8 +162,8 @@ async function handleSendPush(supabase: any, member: any, req: any, res: any) {
       // browser bell because the icon URLs 404'd. iOS PWAs use the
       // apple-touch-icon as a fallback, so this only really visually
       // affects Android; the URL fix is still right to make.
-      icon:  '/icon-512.png',
-      badge: '/icon-192.png',
+      icon:  '/payvexo-p-icon-512-v2.png',
+      badge: '/payvexo-p-icon-192-v2.png',
       url:   '/',
       tag:   'test',
       timestamp: Date.now(),
@@ -218,8 +218,8 @@ async function handleSendPush(supabase: any, member: any, req: any, res: any) {
   const payload = JSON.stringify({
     title,
     body,
-    icon:  '/icon-512.png',
-    badge: '/icon-192.png',
+    icon:  '/payvexo-p-icon-512-v2.png',
+    badge: '/payvexo-p-icon-192-v2.png',
     url:   pushUrl,
     tag:   tag || 'default',
     timestamp: Date.now(),

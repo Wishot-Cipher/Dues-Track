@@ -22,6 +22,7 @@ import { useAppNav } from '@/hooks/useAppNav';
 import { useThemeTokens } from '@/hooks/useThemeTokens';
 import { supabase } from '@/config/supabase';
 import { organizationService } from '@/services/organizationService';
+import AdminWeeklyActions, { type AdminActionItem } from '@/components/admin/AdminWeeklyActions';
 import LevelManager from '@/components/admin/LevelManager';
 import HandoverButton from '@/components/handover/HandoverButton';
 import type { MemberAdmin, OrganizationGroup } from '@/types/multiTenant';
@@ -56,7 +57,7 @@ interface DashStats {
 
 export default function ClassExecDashboardPage() {
   const tk = useThemeTokens();
-  const { organization, user } = useMultiTenantAuth();
+  const { organization, user, hasPermission } = useMultiTenantAuth();
   const { activeRole } = useActiveRole({
     orgId: organization?.id,
     memberId: user?.id,
@@ -299,22 +300,64 @@ export default function ClassExecDashboardPage() {
         />
       </motion.div>
 
-      {/* ── Quick actions ───────────────────────────────────────── */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"
-      >
-        <ActionCard icon={<Banknote className="w-5 h-5" />}      title="Payout account"  sub="Where your class collects."    tk={tk} accent={tk.mint}    onClick={() => navigate(`/${orgSlug}/admin/payout?groupId=${klass.id}`)} />
-        <ActionCard icon={<Plus className="w-5 h-5" />}           title="Publish a due"   sub="For this class only."          tk={tk} accent={tk.primary} onClick={() => navigate(`/${orgSlug}/admin/create-payment?scope=group&groupId=${klass.id}`)} />
-        <ActionCard icon={<Users className="w-5 h-5" />}          title="Manage members"  sub="Add, edit, suspend."           tk={tk} accent={tk.blue}    onClick={() => go('/admin/members')} />
-        <ActionCard icon={<Clock className="w-5 h-5" />}          title="Review payments" sub="Approve or reject pending."    tk={tk} accent={tk.amber}   onClick={() => go('/admin/review')} />
-        <ActionCard icon={<Receipt className="w-5 h-5" />}        title="Manage dues"     sub="Edit, end, archive."           tk={tk} accent={tk.purple}  onClick={() => go('/admin/manage-dues')} />
-        <ActionCard icon={<PieChart className="w-5 h-5" />}       title="Audit & finance" sub="Collected, expenses, balance." tk={tk} accent={tk.mint}    onClick={() => go('/admin/collected')} />
-        <ActionCard icon={<GraduationCap className="w-5 h-5" />}  title="Set & level"     sub="Advance, graduate, history."  tk={tk} accent={tk.blue}    onClick={() => setShowLevel(true)} />
-        <ActionCard icon={<Wallet className="w-5 h-5" />}         title="Upgrade to Pro"  sub="Unlock advanced features."    tk={tk} accent={tk.amber}   onClick={() => navigate(`/${orgSlug}/admin/billing`)} />
-      </motion.section>
+      <AdminWeeklyActions
+        canCreateDue={hasPermission('can_create_payments')}
+        canReviewPayments={hasPermission('can_approve_payments')}
+        canSeeUnpaidMembers={hasPermission('can_approve_payments')}
+        canRecordExpense={hasPermission('can_manage_expenses')}
+        createDuePath={`/admin/create-payment?scope=group&groupId=${encodeURIComponent(klass.id)}`}
+        pendingReviewCount={stats.pending}
+        moreActions={[
+          {
+            label: 'Payout account',
+            description: 'Where your class collects.',
+            icon: <Banknote className="w-5 h-5" />,
+            color: tk.mint,
+            path: `/admin/payout?groupId=${encodeURIComponent(klass.id)}`,
+            available: hasPermission('can_manage_settings'),
+          },
+          {
+            label: 'Manage members',
+            description: 'Add, edit, or suspend members.',
+            icon: <Users className="w-5 h-5" />,
+            color: tk.blue,
+            path: '/admin/members',
+            available: hasPermission('can_manage_members'),
+          },
+          {
+            label: 'Manage dues',
+            description: 'Edit, end, or archive dues.',
+            icon: <Receipt className="w-5 h-5" />,
+            color: tk.purple,
+            path: '/admin/manage-dues',
+            available: hasPermission('can_create_payments'),
+          },
+          {
+            label: 'Finance overview',
+            description: 'Collected amounts and expenses.',
+            icon: <PieChart className="w-5 h-5" />,
+            color: tk.mint,
+            path: '/admin/collected',
+            available: hasPermission('can_approve_payments'),
+          },
+          {
+            label: 'Manage class levels',
+            description: 'Advance, graduate, or review history.',
+            icon: <GraduationCap className="w-5 h-5" />,
+            color: tk.blue,
+            onClick: () => setShowLevel(true),
+            available: true,
+          },
+          {
+            label: 'Upgrade to Pro',
+            description: 'Unlock advanced features.',
+            icon: <Wallet className="w-5 h-5" />,
+            color: tk.amber,
+            path: '/admin/billing',
+            available: hasPermission('can_manage_settings'),
+          },
+        ] satisfies AdminActionItem[]}
+      />
 
       {showLevel && user?.id && (
         <LevelManager
@@ -472,28 +515,5 @@ function Stat({ label, value, icon, color, tk }: {
       </div>
       <p className="text-xl font-extrabold tabular-nums mt-2" style={{ color: tk.text }}>{value}</p>
     </div>
-  );
-}
-
-function ActionCard({ icon, title, sub, accent, tk, onClick }: {
-  icon: React.ReactNode; title: string; sub: string;
-  accent: string; tk: ReturnType<typeof useThemeTokens>; onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-0.5 active:scale-[0.99]"
-      style={{ background: tk.isLight ? '#FFFFFF' : 'rgba(255,255,255,0.03)', border: `1px solid ${tk.cardBorder}`, boxShadow: tk.shadow }}
-    >
-      <span className="inline-flex w-10 h-10 rounded-xl items-center justify-center mb-2.5" style={{ background: `${accent}14`, color: accent, border: `1px solid ${accent}30` }}>
-        {icon}
-      </span>
-      <p className="text-sm font-bold" style={{ color: tk.text }}>{title}</p>
-      <p className="text-[11px] mt-1" style={{ color: tk.textTer }}>{sub}</p>
-      <span className="inline-flex items-center gap-1 text-[11px] font-semibold mt-2 transition-transform group-hover:translate-x-0.5" style={{ color: accent }}>
-        Open <ArrowRight className="w-3 h-3" />
-      </span>
-    </button>
   );
 }
