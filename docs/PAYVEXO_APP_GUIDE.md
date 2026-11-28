@@ -2,7 +2,7 @@
 
 A single source of truth for **what Payvexo is, how it works today, and how to debug it when something goes wrong**. Read this and you should be able to pitch the product, onboard a new collaborator, or diagnose a stuck user flow without re-reading the source.
 
-> **Last refreshed:** 2026-06-04 (after the identity-rework batch — chunks A through G5b, migs 100–104, commits `aa7c394` → `c7a5f43`).
+> **Last refreshed:** 2026-11-28 (after member/executive dashboard, Create Due, directory, and P-logo install/print updates).
 > **Previous baseline:** founder-anchored-invite + receipts pass — commit `5d0f55d`.
 > **Companion docs:** [`PAYVEXO_MASTER_BLUEPRINT.md`](./PAYVEXO_MASTER_BLUEPRINT.md) is the long-form design doc; this file is the operating manual.
 
@@ -20,9 +20,9 @@ It is **multi-tenant by design** — one user can be a regular member in one org
 
 | Persona | What they do | First-screen they care about |
 |---|---|---|
-| **Member** (e.g. a 200L student) | Pay dues, see what's coming, attend events | `/dashboard` — outstanding hero, what's due, events |
+| **Member** (e.g. a 200L student) | Pay dues, see what's coming, attend events | `/dashboard` — balance and Pay next due first, one priority action, then secondary content |
 | **Founder** (created the org/class) | Bring in their people, claim a role, get verified, then run the org | Same dashboard + claim banner + founder share card |
-| **Exec / Admin** (claimed & verified) | Publish dues, manage members, run payouts | `/admin/dashboard` once Layer 4 |
+| **Exec / Admin** (claimed & verified) | Publish dues, manage members, run payouts | Scope-aware dashboard with frequent jobs first; other permitted tools under “More” |
 | **Platform admin** (Payvexo team) | Override stuck claims, freeze bad orgs, monitor earnings | `/platform/...` console |
 
 ---
@@ -101,7 +101,7 @@ After verification:
 6.  Share class code from the founder card        →  classmates join
 7.  Classmates see VoteUrgencyBanner → vote yes   →  Layer 3
 8.  Parent exec/auto-threshold confirms           →  Layer 4 (money unlocked)
-9.  /admin/dashboard → publish first due
+9. /admin/dashboard → start with frequent jobs and publish the first due
 10. /admin/payouts   → connect sub-account
 ```
 
@@ -111,8 +111,9 @@ After verification:
 1.  Tap link  →  /:orgSlug/join?code=XXXXXXXX
 2.  signup_member_via_invite RPC validates + creates membership
 3.  Land on /dashboard as a regular member
-4.  See: outstanding hero, what's due, events, recent activity
-5.  "Are you an exec here?" banner shows → dismiss if not an exec
+4.  See the outstanding balance and Pay next due near the top, then the single most urgent next action
+5.  Browse dues, contributions, events, and recent activity below the primary actions
+6.  If a role claim needs attention, use the one next-action prompt; otherwise continue as a member
 ```
 
 ### 4.3 "I want to pay a due"
@@ -125,6 +126,18 @@ After verification:
 5.  Receipt page: receipt number, all data, QR for scan-to-verify
 6.  Download PDF → opens a clean print-window with the receipt only
 ```
+
+### 4.4 "I'm an exec and need to handle routine work"
+
+```
+1.  Open the scope-aware exec dashboard for the active role
+2.  Use the frequent-action cards: create a due, review payments, find unpaid members, or record an expense
+3.  Open "More actions" for other tools available to that role
+4.  In Create Due, start with title, amount, optional deadline, and who pays (scope)
+5.  Expand "More options" for less-frequent settings, or use "Copy last due" to reuse settings without its old deadline
+```
+
+Action cards and secondary destinations remain filtered by the role's permissions and scope; the dashboard layout does not grant new access.
 
 ---
 
@@ -364,6 +377,20 @@ These shipped together with the chunks above — listed here for the bug-triage 
 - **`Waive failed: Could not find the 'approved_by' column of 'payments'`** — `payments.approved_by` was dropped in mig 020 (legacy FK to the retired `admins` table). Both the existing waive flow and the new `issue-free-ticket` endpoint were writing to it. Removed from both inserts; audit identity moved to the `notes` field.
 - **`Cannot coerce the result to a single JSON object`** on waive — multi-admin user (dept-pres + class-rep in same org) has two active `member_admins` rows; `.single()` blows up on > 1 result. Switched to `.order('verification_layer', desc).limit(1).maybeSingle()`.
 - **PostgREST silent INSERT failures on `event_ticket_tiers`** — RLS grants INSERT to `service_role` only (mig 057). Raw client insert from CreateDuePage returned `ok` with zero rows. Fixed by routing through the service-role endpoint.
+
+---
+
+## 8.B November 2026 member, executive, directory, and branding UX
+
+The November 28 update refines how existing capabilities are surfaced without changing their permission or financial rules:
+
+- **Member dashboard:** balance and “Pay next due” are prioritized; one next-action surface shows the most urgent applicable item instead of stacking prompts. Role verification is not duplicated, and secondary cards sit lower on the page.
+- **Executive dashboards:** class, department, faculty, and general execs get permission-filtered frequent actions first—create a due, review payments, see unpaid members, and record an expense. Other authorized tools remain available under “More actions.”
+- **Create Due:** title, amount, optional deadline, and payer scope appear first. “More options” holds less-frequent settings; “Copy last due” reuses the prior settings but does not carry over its deadline.
+- **Organization directories:** department and class listings are visually separated and paginated 12 per page. Pagination is client-side, so the current implementation still loads the matching group list before slicing it into pages.
+- **Install and print branding:** versioned P-logo assets derived from `public/pavexoLogo.jpeg` are used for PWA icons, push notifications, and the shared PDF/print headers and receipt. Automatic service-worker updates help deliver the new assets, but operating systems may retain an already-installed icon; iOS may require reinstalling.
+
+These are presentation and navigation improvements. Existing server-side permission checks, due scope rules, and payment flows remain authoritative.
 
 ---
 

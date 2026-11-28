@@ -606,7 +606,7 @@ function MechanismSection({ tk }: { tk: DTK }) {
         {
             icon: Wallet,
             title: 'Collect dues',
-            body: 'Publish a due, set the amount, add a deadline. Members pay via Paystack. Every payment is receipted, attributed, and visible to whoever needs to audit it.',
+            body: 'Create a due with its amount and scope, and set a deadline when needed. Members pay via Paystack. Every payment is receipted, attributed, and visible to whoever needs to audit it.',
         },
         {
             icon: Landmark,
@@ -1690,7 +1690,7 @@ function MultiOrgSection({ tk }: { tk: DTK }) {
 // ════════════════════════════════════════════════════════════════
 function AudienceSection({ tk }: { tk: DTK }) {
     const member = [
-        { icon: Eye, text: 'See exactly what you owe and what you\'ve already paid — with receipts for every payment.' },
+        { icon: Eye, text: 'See your balance and payment history at a glance, with Pay next due near the top and one priority action instead of stacked prompts.' },
         { icon: CreditCard, text: 'Pay in seconds via Paystack. No chasing a treasurer to confirm cash or waiting for a mark in a book.' },
         { icon: BarChart3, text: 'See where approved expenses actually went — category, amount, date, who approved it.' },
         { icon: QrCode, text: 'Get a QR-code ticket for every event you pay for. Show it at the door, get scanned, walk in.' },
@@ -1699,6 +1699,8 @@ function AudienceSection({ tk }: { tk: DTK }) {
     ];
     const exec = [
         { icon: Wallet, text: 'Collect dues without manually tracking who paid. The ledger does it in real time.' },
+        { icon: Layers, text: 'Start with four frequent dashboard jobs: create a due, review payments, find unpaid members, and record an expense. Other permitted tools stay under More actions.' },
+        { icon: CreditCard, text: 'Create dues with title, amount, optional deadline, and scope first. Use More options for less-frequent settings, or Copy last due to reuse settings without the old deadline.' },
         { icon: Gift, text: 'Waive dues for members who can\'t pay — they still get proper receipts and event tickets.' },
         { icon: FileCheck2, text: 'Approve expenses with an audit trail attached automatically — date, category, approver, amount.' },
         { icon: Repeat, text: 'Hand over your role at the end of your tenure. The entire ledger carries forward to the next exec.' },
