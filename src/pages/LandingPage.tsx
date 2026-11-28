@@ -34,6 +34,7 @@ import type { SearchResult } from '@/types/multiTenant';
 import TrustBadge from '@/components/trust/TrustBadge';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { useTheme, getDashboardTokens, type DashboardTokens } from '@/hooks/useTheme';
+import { useSeo } from '@/hooks/useSeo';
 
 /* ── Org type icons ───────────────────────────────────────────────────────── */
 const ORG_TYPE_ICONS: Record<string, React.ReactNode> = {
@@ -286,6 +287,7 @@ function SearchResultItem({
    Main component
 ═══════════════════════════════════════════════════════════ */
 export default function LandingPage() {
+  useSeo({ path: '/' });
   /* ── Theme ── */
   const { theme } = useTheme();
   const isLight = theme === 'light';

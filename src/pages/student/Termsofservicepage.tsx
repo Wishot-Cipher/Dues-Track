@@ -21,6 +21,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, FileText, Mail } from 'lucide-react';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
+import { useSeo } from '@/hooks/useSeo';
 import Footer from '@/components/Footer';
 
 const MONO = '"JetBrains Mono", "Fira Code", ui-monospace, monospace';
@@ -73,6 +74,11 @@ function Mono({ tk, children }: { tk: DTK; children: React.ReactNode }) {
 }
 
 export default function TermsOfServicePage() {
+  useSeo({
+    path: '/terms',
+    title: 'Terms of Service | Payvexo',
+    description: 'The terms that apply when you use Payvexo to pay or collect dues.',
+  });
   const navigate = useNavigate();
   const { theme } = useTheme();
   const tk = getDashboardTokens(theme);

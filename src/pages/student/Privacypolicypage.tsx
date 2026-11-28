@@ -22,6 +22,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Mail, Shield } from 'lucide-react';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
+import { useSeo } from '@/hooks/useSeo';
 import Footer from '@/components/Footer';
 
 const MONO = '"JetBrains Mono", "Fira Code", ui-monospace, monospace';
@@ -72,6 +73,11 @@ function Mono({ tk, children }: { tk: DTK; children: React.ReactNode }) {
 }
 
 export default function PrivacyPolicyPage() {
+  useSeo({
+    path: '/privacy',
+    title: 'Privacy Policy | Payvexo',
+    description: 'How Payvexo collects, uses and protects your personal data.',
+  });
   const navigate = useNavigate();
   const { theme } = useTheme();
   const tk = getDashboardTokens(theme);

@@ -66,6 +66,7 @@ import {
     Shield,
 } from 'lucide-react';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
+import { useSeo } from '@/hooks/useSeo';
 import { useSpring } from 'framer-motion';
 import { useEffect } from 'react';
 import Footer from '@/components/Footer';
@@ -2331,6 +2332,11 @@ function PageNav({ tk, theme }: { tk: DTK; theme: 'light' | 'dark' }) {
 }
 
 export default function HowItWorksPage() {
+    useSeo({
+      path: '/how-it-works',
+      title: 'How Payvexo Works | Collect Dues & Track Payments',
+      description: 'See how Payvexo helps universities, churches and clubs collect dues online, approve payments, track expenses and keep member records in one place.',
+    });
     const navigate = useNavigate();
     const { theme } = useTheme();
     const tk = getDashboardTokens(theme);

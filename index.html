@@ -18,8 +18,9 @@
          double-tap zoom on inputs cleanly. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     
-    <!-- Canonical -->
-    <link rel="canonical" href="https://payvexo.ng" />
+    <!-- Canonical is set per route at runtime by useSeo() (src/hooks/useSeo.ts).
+         A single static canonical here would mark every page as a copy of
+         the home page, because this file is served for all routes. -->
     
     <!-- Primary Meta Tags -->
     <title>Payvexo - Smart Payment & Dues Management Platform</title>
@@ -200,6 +201,22 @@
   </head>
   <body>
     <div id="root" style="min-height: 100vh; min-height: 100dvh;"></div>
+    <!-- Crawlers and users without JavaScript get real content and links
+         instead of a blank page. Replaced by the app as soon as React mounts. -->
+    <noscript>
+      <h1>Payvexo — Smart Payment &amp; Dues Management Platform</h1>
+      <p>
+        Payvexo helps universities, churches, clubs and organizations collect dues,
+        track payments, approve expenses and manage member records in one place.
+        Please enable JavaScript to use the app.
+      </p>
+      <ul>
+        <li><a href="/how-it-works">How Payvexo works</a></li>
+        <li><a href="/bring-school">Bring your school to Payvexo</a></li>
+        <li><a href="/privacy">Privacy policy</a></li>
+        <li><a href="/terms">Terms of service</a></li>
+      </ul>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

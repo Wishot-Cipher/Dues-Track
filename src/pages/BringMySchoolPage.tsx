@@ -37,6 +37,7 @@ import { APP_NAME } from '@/config/constants';
 import TrustBadge from '@/components/trust/TrustBadge';
 import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
+import { useSeo } from '@/hooks/useSeo';
 import type { SeedInstitution } from '@/types/multiTenant';
 
 type BringTokens = {
@@ -267,6 +268,11 @@ function SelectInput({
 // ────────────────────────────────────────────────────────────────────────────
 
 export default function BringMySchoolPage() {
+  useSeo({
+    path: '/bring-school',
+    title: 'Bring Your School to Payvexo | Online Dues Payments',
+    description: 'Request Payvexo for your university, faculty or department so students can pay dues online and executives can track payments.',
+  });
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { theme } = useTheme();

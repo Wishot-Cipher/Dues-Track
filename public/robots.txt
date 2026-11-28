@@ -5,9 +5,6 @@
 # crawlers not waste budget on routes that always redirect.
 User-agent: *
 Allow: /
-Allow: /login
-Allow: /signup
-Allow: /create-organization
 
 # Authenticated / org-scoped surfaces — never useful to a public crawler.
 Disallow: /api/
@@ -46,4 +43,4 @@ Disallow: /*/claim/*
 Crawl-delay: 1
 
 # Sitemap
-Sitemap: https://payvexo.vercel.app/sitemap.xml
+Sitemap: https://payvexo.ng/sitemap.xml

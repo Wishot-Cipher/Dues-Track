@@ -1,34 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Public surfaces only. Authenticated routes (/dashboard, /payments,
-  /expenses, /settings, /admin/*) belong to logged-in users — they
-  always redirect for an anonymous crawler, so listing them just
-  wastes Google's crawl budget. If a marketing landing page or a
-  public org directory is added later, it gets a new <url> entry.
+  Public surfaces only, on the canonical domain (https://payvexo.ng).
+  Every URL here must return a real page (HTTP 200, no redirect):
+  /login redirects to "/", and /signup and /create-organization have no
+  route, so they are deliberately NOT listed. Authenticated routes
+  (/dashboard, /payments, /expenses, /settings, /admin/*) are excluded
+  too. Add a new <url> only when a new public route exists in App.tsx.
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://payvexo.vercel.app/</loc>
-    <lastmod>2026-06-03</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <loc>https://payvexo.ng/</loc>
+    <lastmod>2026-11-28</lastmod>
   </url>
   <url>
-    <loc>https://payvexo.vercel.app/login</loc>
-    <lastmod>2026-06-03</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <loc>https://payvexo.ng/how-it-works</loc>
+    <lastmod>2026-11-28</lastmod>
   </url>
   <url>
-    <loc>https://payvexo.vercel.app/signup</loc>
-    <lastmod>2026-06-03</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <loc>https://payvexo.ng/bring-school</loc>
+    <lastmod>2026-11-28</lastmod>
   </url>
   <url>
-    <loc>https://payvexo.vercel.app/create-organization</loc>
-    <lastmod>2026-06-03</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://payvexo.ng/privacy</loc>
+    <lastmod>2026-11-28</lastmod>
+  </url>
+  <url>
+    <loc>https://payvexo.ng/terms</loc>
+    <lastmod>2026-11-28</lastmod>
   </url>
 </urlset>
