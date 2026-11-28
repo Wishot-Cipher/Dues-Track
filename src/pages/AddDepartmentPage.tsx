@@ -513,7 +513,10 @@ export default function AddDepartmentPage() {
                 style={{ color: tk.textTer }}>
                 {org.name} · {isAddingClass ? 'Department' : (org as { unit_label?: string }).unit_label ?? 'Faculty'}
               </p>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight tracking-tight">
+              <h1
+                className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight"
+                style={{ color: tk.text }}
+              >
                 {isAddingClass ? 'Add a class to' : 'Add a department to'} {faculty.name}
               </h1>
               <div className="flex flex-wrap items-center gap-2 mt-2">
@@ -848,7 +851,7 @@ export default function AddDepartmentPage() {
               style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}
             >
               <AlertCircle className="w-5 h-5 shrink-0" style={{ color: tk.danger, marginTop: 1 }} />
-              <p className="text-sm leading-6" style={{ color: 'rgba(254,202,202,0.95)' }}>{error}</p>
+              <p className="text-sm leading-6" style={{ color: tk.danger }}>{error}</p>
             </motion.div>
           )}
         </AnimatePresence>

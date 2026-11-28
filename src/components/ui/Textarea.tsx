@@ -1,6 +1,6 @@
 import type React from 'react';
 import type { CSSProperties, TextareaHTMLAttributes } from 'react';
-import { colors } from '@/config/colors';
+import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
@@ -24,12 +24,13 @@ const Textarea: React.FC<TextareaProps> = ({
   value,
   ...props
 }) => {
+  const theme = useThemeTokens();
   const baseStyles: CSSProperties = {
-    background: 'rgba(255, 255, 255, 0.05)',
+    background: theme.input,
     border: error 
-      ? `1px solid ${colors.statusUnpaid}` 
-      : '1px solid rgba(255, 255, 255, 0.1)',
-    color: colors.textPrimary,
+      ? `1px solid ${theme.danger}`
+      : `1px solid ${theme.inputBorder}`,
+    color: theme.text,
     outline: 'none',
     transition: 'all 0.3s ease',
     resize: 'vertical',
@@ -40,15 +41,15 @@ const Textarea: React.FC<TextareaProps> = ({
 
   const handleFocus = (e: React.FocusEvent<HTMLTextAreaElement>) => {
     if (!error && !disabled) {
-      e.target.style.borderColor = colors.primary;
-      e.target.style.boxShadow = `0 0 20px ${colors.primary}40`;
+      e.target.style.borderColor = theme.primary;
+      e.target.style.boxShadow = `0 0 20px ${theme.primary}40`;
     }
     props.onFocus?.(e);
   };
 
   const handleBlur = (e: React.FocusEvent<HTMLTextAreaElement>) => {
     if (!error) {
-      e.target.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+      e.target.style.borderColor = theme.inputBorder;
       e.target.style.boxShadow = 'none';
     }
     props.onBlur?.(e);
@@ -61,10 +62,10 @@ const Textarea: React.FC<TextareaProps> = ({
       {label && (
         <label 
           className="block text-sm font-medium mb-2"
-          style={{ color: error ? colors.statusUnpaid : colors.textPrimary }}
+          style={{ color: error ? theme.danger : theme.text }}
         >
           {label}
-          {props.required && <span style={{ color: colors.primary }}> *</span>}
+          {props.required && <span style={{ color: theme.primary }}> *</span>}
         </label>
       )}
 
@@ -82,13 +83,13 @@ const Textarea: React.FC<TextareaProps> = ({
       <div className="flex justify-between items-center mt-2">
         <div className="flex-1">
           {error && (
-            <p className="text-xs" style={{ color: colors.statusUnpaid }}>
+            <p className="text-xs" style={{ color: theme.danger }}>
               {error}
             </p>
           )}
 
           {!error && helperText && (
-            <p className="text-xs" style={{ color: colors.textSecondary }}>
+            <p className="text-xs" style={{ color: theme.textSec }}>
               {helperText}
             </p>
           )}
@@ -99,8 +100,8 @@ const Textarea: React.FC<TextareaProps> = ({
             className="text-xs ml-4"
             style={{ 
               color: charCount > maxLength * 0.9 
-                ? colors.statusUnpaid 
-                : colors.textSecondary 
+                ? theme.danger
+                : theme.textSec
             }}
           >
             {charCount} / {maxLength}

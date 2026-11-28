@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Heart, Users, Copy, Check, ExternalLink, ArrowRight, Star, Zap, Shield, CreditCard, Building2, CheckCircle, Info, Loader2, AlertCircle, ChevronRight, Banknote, GraduationCap, Clock, Mail, Phone, User, MessageSquare, Gift, Sparkles } from 'lucide-react'
-import { colors, gradients } from '@/config/colors'
+import { colors as baseColors, gradients } from '@/config/colors'
 import { supabase } from '@/config/supabase'
 import { useToast } from '@/hooks/useToast'
+import { useThemeTokens } from '@/hooks/useThemeTokens'
 
 interface PublicPaymentType {
   id: string
@@ -52,6 +53,17 @@ const SUGGESTED_AMOUNTS = [500, 1000, 2000, 5000, 10000, 20000]
 export default function ContributePage() {
   const { success: toastSuccess, error: toastError } = useToast()
   const { orgSlug } = useParams<{ orgSlug: string }>()
+  const theme = useThemeTokens()
+  const colors = {
+    ...baseColors,
+    primary: theme.primary,
+    textPrimary: theme.text,
+    textSecondary: theme.textSec,
+    accentMint: theme.mint,
+    accentCyan: theme.blue,
+    warning: theme.amber,
+    statusUnpaid: theme.danger,
+  }
   
   const [publicPaymentTypes, setPublicPaymentTypes] = useState<PublicPaymentType[]>([])
   const [selectedPaymentType, setSelectedPaymentType] = useState<PublicPaymentType | null>(null)
@@ -290,7 +302,7 @@ export default function ContributePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: 'radial-gradient(ellipse at top, #1A0E09 0%, #0F0703 100%)' }}>
+      <div className="contribute-page min-h-screen flex items-center justify-center" style={{ background: theme.bgWash, color: theme.text }}>
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center">
           <Loader2 className="w-10 h-10 mx-auto mb-3 animate-spin" style={{ color: colors.primary }} />
           <p className="text-sm text-white/70 font-medium">Loading contribution page...</p>
@@ -302,7 +314,7 @@ export default function ContributePage() {
   // No org slug or org not found
   if (!orgSlug) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'radial-gradient(ellipse at top, #1A0E09 0%, #0F0703 100%)' }}>
+      <div className="contribute-page min-h-screen flex items-center justify-center p-4" style={{ background: theme.bgWash, color: theme.text }}>
         <div className="text-center max-w-sm">
           <AlertCircle className="w-12 h-12 mx-auto mb-4" style={{ color: colors.primary }} />
           <h2 className="text-xl font-bold text-white mb-2">Organization Required</h2>
@@ -320,7 +332,7 @@ export default function ContributePage() {
   const bankDetails = getBankDetails()
 
   return (
-    <div className="min-h-screen py-6 px-4 relative overflow-hidden" style={{ background: 'radial-gradient(ellipse at top, #1A0E09 0%, #0F0703 100%)' }}>
+    <div className="contribute-page min-h-screen py-6 px-4 relative overflow-hidden" style={{ background: theme.bgWash, color: theme.text }}>
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <div className="absolute top-0 left-1/4 w-96 h-96 opacity-20 blur-3xl" style={{ background: gradients.radialWarm }} />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 opacity-15 blur-3xl" style={{ background: gradients.radialMint }} />
@@ -372,7 +384,7 @@ export default function ContributePage() {
         <AnimatePresence mode="wait">
           {showSuccess ? (
             /* Success Screen */
-            <motion.div key="success" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="rounded-2xl overflow-hidden" style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <motion.div key="success" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="rounded-2xl overflow-hidden" style={{ background: theme.card, border: `1px solid ${theme.cardBorder}` }}>
               <div className="p-6 text-center" style={{ background: `linear-gradient(135deg, ${colors.accentMint}10, transparent)` }}>
                 <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', delay: 0.2 }} className="w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-3" style={{ background: `${colors.accentMint}20`, border: `2px solid ${colors.accentMint}40` }}>
                   <CheckCircle className="w-8 h-8" style={{ color: colors.accentMint }} />
@@ -478,7 +490,7 @@ export default function ContributePage() {
                   </div>
 
                   {publicPaymentTypes.map((pt, index) => (
-                    <motion.button key={pt.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (index + 1) * 0.1 }} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => handleSelectCampaign(pt)} className="w-full rounded-2xl overflow-hidden text-left" style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+                    <motion.button key={pt.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (index + 1) * 0.1 }} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => handleSelectCampaign(pt)} className="w-full rounded-2xl overflow-hidden text-left" style={{ background: theme.card, border: `1px solid ${theme.cardBorder}` }}>
                       <div className="p-4 flex items-start gap-4" style={{ background: `linear-gradient(135deg, ${pt.color || colors.primary}15, transparent)` }}>
                         <div className="w-14 h-14 rounded-xl flex items-center justify-center text-2xl shrink-0" style={{ background: `${pt.color || colors.primary}20`, border: `1px solid ${pt.color || colors.primary}30` }}>
                           {pt.icon || '💰'}
@@ -500,7 +512,7 @@ export default function ContributePage() {
             </motion.div>
           ) : step === 'amount' ? (
             /* Step 2: Amount */
-            <motion.div key="amount" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="rounded-2xl overflow-hidden" style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <motion.div key="amount" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="rounded-2xl overflow-hidden" style={{ background: theme.card, border: `1px solid ${theme.cardBorder}` }}>
               <div className="p-5">
                 <div className="flex items-center gap-3 p-3 rounded-xl mb-5" style={{ background: isGeneralDonation ? `${colors.primary}15` : `${selectedPaymentType?.color || colors.primary}15` }}>
                   <span className="text-2xl">{isGeneralDonation ? '🎁' : (selectedPaymentType?.icon || '💰')}</span>
@@ -527,7 +539,7 @@ export default function ContributePage() {
                   <label className="text-sm font-medium text-white mb-2 block">Or enter custom amount</label>
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2 text-white font-medium">₦</span>
-                    <input type="number" placeholder="Enter amount" value={customAmount} onChange={(e) => { setCustomAmount(e.target.value); setSelectedAmount(null); }} className="w-full pl-10 pr-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50" style={{ background: customAmount ? `${colors.primary}15` : 'rgba(255, 255, 255, 0.05)', border: `1px solid ${customAmount ? colors.primary + '50' : 'rgba(255, 255, 255, 0.1)'}` }} min="100" />
+                    <input type="number" placeholder="Enter amount" value={customAmount} onChange={(e) => { setCustomAmount(e.target.value); setSelectedAmount(null); }} className="w-full pl-10 pr-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50" style={{ color: theme.text, background: customAmount ? `${colors.primary}15` : theme.input, border: `1px solid ${customAmount ? colors.primary + '50' : theme.inputBorder}` }} min="100" />
                   </div>
                 </div>
                 
@@ -538,7 +550,7 @@ export default function ContributePage() {
             </motion.div>
           ) : step === 'details' ? (
             /* Step 3: Details */
-            <motion.div key="details" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="rounded-2xl overflow-hidden" style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <motion.div key="details" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="rounded-2xl overflow-hidden" style={{ background: theme.card, border: `1px solid ${theme.cardBorder}` }}>
               <div className="p-5">
                 <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
                   <Users className="w-5 h-5" style={{ color: colors.accentMint }} />Your Details
@@ -560,7 +572,7 @@ export default function ContributePage() {
                       <label className="text-sm font-medium text-white mb-2 flex items-center gap-2">
                         <User className="w-4 h-4" style={{ color: colors.primary }} />Your Name *
                       </label>
-                      <input type="text" value={contributorName} onChange={(e) => setContributorName(e.target.value)} placeholder="Enter your full name" className="w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50" style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)' }} />
+                      <input type="text" value={contributorName} onChange={(e) => setContributorName(e.target.value)} placeholder="Enter your full name" className="w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50" style={{ color: theme.text, background: theme.input, border: `1px solid ${theme.inputBorder}` }} />
                     </motion.div>
                   )}
                   
@@ -568,21 +580,21 @@ export default function ContributePage() {
                     <label className="text-sm font-medium text-white mb-2 flex items-center gap-2">
                       <Mail className="w-4 h-4" style={{ color: colors.accentCyan }} />Email (optional)
                     </label>
-                    <input type="email" value={contributorEmail} onChange={(e) => setContributorEmail(e.target.value)} placeholder="your.email@example.com" className="w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50" style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)' }} />
+                    <input type="email" value={contributorEmail} onChange={(e) => setContributorEmail(e.target.value)} placeholder="your.email@example.com" className="w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50" style={{ color: theme.text, background: theme.input, border: `1px solid ${theme.inputBorder}` }} />
                   </div>
                   
                   <div>
                     <label className="text-sm font-medium text-white mb-2 flex items-center gap-2">
                       <Phone className="w-4 h-4" style={{ color: colors.accentMint }} />Phone (optional)
                     </label>
-                    <input type="tel" value={contributorPhone} onChange={(e) => setContributorPhone(e.target.value)} placeholder="080XXXXXXXX" className="w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50" style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)' }} />
+                    <input type="tel" value={contributorPhone} onChange={(e) => setContributorPhone(e.target.value)} placeholder="080XXXXXXXX" className="w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50" style={{ color: theme.text, background: theme.input, border: `1px solid ${theme.inputBorder}` }} />
                   </div>
                   
                   <div>
                     <label className="text-sm font-medium text-white mb-2 flex items-center gap-2">
                       <MessageSquare className="w-4 h-4" style={{ color: colors.warning }} />Message (optional)
                     </label>
-                    <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Leave a message..." rows={3} className="w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50 resize-none" style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)' }} />
+                    <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Leave a message..." rows={3} className="w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50 resize-none" style={{ color: theme.text, background: theme.input, border: `1px solid ${theme.inputBorder}` }} />
                   </div>
                 </div>
                 
@@ -596,7 +608,7 @@ export default function ContributePage() {
             </motion.div>
           ) : (
             /* Step 4: Confirm */
-            <motion.div key="payment" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="rounded-2xl overflow-hidden" style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <motion.div key="payment" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="rounded-2xl overflow-hidden" style={{ background: theme.card, border: `1px solid ${theme.cardBorder}` }}>
               <div className="p-5">
                 <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
                   <CreditCard className="w-5 h-5" style={{ color: colors.warning }} />Confirm Contribution

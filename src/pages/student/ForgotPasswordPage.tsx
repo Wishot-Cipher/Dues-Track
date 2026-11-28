@@ -1,13 +1,25 @@
 import { useState } from "react";
 import { Mail, ArrowLeft, CheckCircle, AlertCircle, Send, Info } from "lucide-react";
-import { colors, gradients } from "@/config/colors";
+import { colors as baseColors, gradients } from "@/config/colors";
 import CustomButton from "@/components/ui/CustomButton";
 import Input from "@/components/ui/Input";
 import { useNavigate, Link, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import PageWrapper from "@/components/ui/PageWrapper";
+import { useThemeTokens } from "@/hooks/useThemeTokens";
 
 export default function ForgotPasswordPage() {
+  const theme = useThemeTokens();
+  const colors = {
+    ...baseColors,
+    primary: theme.primary,
+    textPrimary: theme.text,
+    textSecondary: theme.textSec,
+    accentMint: theme.mint,
+    accentCyan: theme.blue,
+    warning: theme.amber,
+    statusUnpaid: theme.danger,
+  };
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -92,13 +104,9 @@ export default function ForgotPasswordPage() {
           <div
             className="backdrop-blur-xl rounded-3xl p-8 border text-center"
             style={{
-              background: "rgba(15, 7, 3, 0.6)",
-              borderColor: "rgba(255, 104, 3, 0.2)",
-              boxShadow: `
-                0 0 0 1px rgba(255, 104, 3, 0.1),
-                0 20px 50px -12px rgba(0, 0, 0, 0.8),
-                inset 0 1px 0 0 rgba(255, 255, 255, 0.05)
-              `,
+              background: theme.card,
+              borderColor: theme.cardBorder,
+              boxShadow: theme.shadowLg,
             }}
           >
             <motion.div
@@ -122,8 +130,8 @@ export default function ForgotPasswordPage() {
             <div
               className="p-4 rounded-xl mb-6 text-left"
               style={{
-                background: "rgba(255, 255, 255, 0.03)",
-                border: "1px solid rgba(255, 255, 255, 0.1)",
+                background: theme.overlay,
+                border: `1px solid ${theme.divider}`,
               }}
             >
               <p className="text-xs leading-relaxed" style={{ color: colors.textSecondary }}>
@@ -197,13 +205,9 @@ export default function ForgotPasswordPage() {
           <div
             className="backdrop-blur-xl rounded-3xl p-8 border text-center"
             style={{
-              background: "rgba(15, 7, 3, 0.6)",
-              borderColor: "rgba(255, 104, 3, 0.2)",
-              boxShadow: `
-                0 0 0 1px rgba(255, 104, 3, 0.1),
-                0 20px 50px -12px rgba(0, 0, 0, 0.8),
-                inset 0 1px 0 0 rgba(255, 255, 255, 0.05)
-              `,
+              background: theme.card,
+              borderColor: theme.cardBorder,
+              boxShadow: theme.shadowLg,
             }}
           >
             <motion.div
@@ -227,8 +231,8 @@ export default function ForgotPasswordPage() {
             <div
               className="p-4 rounded-xl mb-6 text-left"
               style={{
-                background: "rgba(255, 255, 255, 0.03)",
-                border: "1px solid rgba(255, 255, 255, 0.1)",
+                background: theme.overlay,
+                border: `1px solid ${theme.divider}`,
               }}
             >
               <p className="text-sm font-semibold mb-3" style={{ color: colors.textPrimary }}>
@@ -418,13 +422,9 @@ export default function ForgotPasswordPage() {
           <motion.div
             className="relative backdrop-blur-xl rounded-3xl p-6 sm:p-8 border"
             style={{
-              background: "rgba(15, 7, 3, 0.6)",
-              borderColor: "rgba(255, 104, 3, 0.2)",
-              boxShadow: `
-                0 0 0 1px rgba(255, 104, 3, 0.1),
-                0 20px 50px -12px rgba(0, 0, 0, 0.8),
-                inset 0 1px 0 0 rgba(255, 255, 255, 0.05)
-              `,
+              background: theme.card,
+              borderColor: theme.cardBorder,
+              boxShadow: theme.shadowLg,
             }}
           >
             {/* Back Button */}
@@ -554,7 +554,7 @@ export default function ForgotPasswordPage() {
             {/* Contact Support */}
             <motion.div
               className="mt-6 p-4 rounded-xl space-y-3"
-              style={{ background: "rgba(255, 255, 255, 0.03)" }}
+              style={{ background: theme.overlay }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.0 }}

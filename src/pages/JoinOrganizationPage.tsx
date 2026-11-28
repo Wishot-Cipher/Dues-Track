@@ -474,6 +474,7 @@ export default function JoinOrganizationPage() {
                   {codeChars.map((c, i) => (
                     <CodeCell
                       key={i}
+                      tk={tk}
                       value={c}
                       filled={Boolean(c)}
                       inputRef={(el) => { codeRefs.current[i] = el; }}
@@ -884,6 +885,7 @@ export default function JoinOrganizationPage() {
 // Code cell — 1 character, focused/filled styling, separator divider
 // ────────────────────────────────────────────────────────────────────────────
 function CodeCell({
+  tk,
   value,
   filled,
   inputRef,
@@ -891,6 +893,7 @@ function CodeCell({
   onKeyDown,
   onPaste,
 }: {
+  tk: JoinTokens;
   value: string;
   filled: boolean;
   inputRef: (el: HTMLInputElement | null) => void;
@@ -918,21 +921,20 @@ function CodeCell({
           rounded-xl outline-none transition-all
         "
         style={{
-          background: filled ? 'rgba(255,104,3,0.10)' : 'rgba(26,14,9,0.85)',
-          border: `1.5px solid ${filled ? 'rgba(255,104,3,0.35)' : 'rgba(255,255,255,0.10)'}`,
-          // Bg is dark in both themes, so white text is correct here.
-          color: '#FFFFFF',
-          caretColor: '#FF6803',
+          background: filled ? `${tk.primary}14` : tk.inputBg,
+          border: `1.5px solid ${filled ? `${tk.primary}59` : tk.border}`,
+          color: tk.text,
+          caretColor: tk.primary,
           boxShadow: filled ? '0 4px 12px rgba(255,104,3,0.15)' : 'none',
           minWidth: 0,
         }}
         onFocus={(e) => {
-          e.currentTarget.style.borderColor = 'rgba(255,104,3,0.60)';
-          e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,104,3,0.15)';
+          e.currentTarget.style.borderColor = tk.borderHov;
+          e.currentTarget.style.boxShadow = `0 0 0 3px ${tk.primary}26`;
           e.currentTarget.select();
         }}
         onBlur={(e) => {
-          e.currentTarget.style.borderColor = filled ? 'rgba(255,104,3,0.35)' : 'rgba(255,255,255,0.10)';
+          e.currentTarget.style.borderColor = filled ? `${tk.primary}59` : tk.border;
           e.currentTarget.style.boxShadow = filled ? '0 4px 12px rgba(255,104,3,0.15)' : 'none';
         }}
       />
@@ -1011,11 +1013,11 @@ function Input({
       placeholder={placeholder}
       className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition-colors"
       style={{
-        background: 'rgba(26,14,9,0.85)',
+        background: tk.inputBg,
         border: `1px solid ${tk.border}`,
         color: tk.text,
       }}
-      onFocus={(e) => { e.currentTarget.style.borderColor = 'rgba(255,104,3,0.40)'; }}
+      onFocus={(e) => { e.currentTarget.style.borderColor = tk.borderHov; }}
       onBlur={(e) => { e.currentTarget.style.borderColor = tk.border; }}
     />
   );

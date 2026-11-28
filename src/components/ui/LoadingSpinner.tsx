@@ -2,6 +2,7 @@ import type React from 'react';
 import type { CSSProperties } from 'react';
 import { Loader2 } from 'lucide-react';
 import { colors } from '@/config/colors';
+import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 interface LoadingSpinnerProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -18,6 +19,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   fullScreen = false,
   overlay = false,
 }) => {
+  const theme = useThemeTokens();
   const sizeMap = {
     sm: 20,
     md: 32,
@@ -41,7 +43,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
         alignItems: 'center',
         justifyContent: 'center',
         gap: '16px',
-        background: '#0F0703',
+        background: theme.bg,
         backdropFilter: overlay ? 'blur(8px)' : 'none',
         zIndex: 9999,
         padding: '16px',
@@ -96,7 +98,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
       {text && (
         <p 
           className="text-sm font-medium text-center"
-          style={{ color: colors.textSecondary, position: 'relative', zIndex: 1 }}
+          style={{ color: theme.textSec, position: 'relative', zIndex: 1 }}
         >
           {text}
         </p>

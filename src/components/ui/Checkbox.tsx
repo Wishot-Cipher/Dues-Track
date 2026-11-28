@@ -1,7 +1,7 @@
 import type React from 'react';
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
 import { Check } from 'lucide-react';
-import { colors } from '@/config/colors';
+import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: ReactNode;
@@ -18,16 +18,17 @@ const Checkbox: React.FC<CheckboxProps> = ({
   disabled,
   ...props
 }) => {
+  const theme = useThemeTokens();
   const checkboxStyles: CSSProperties = {
     width: '20px',
     height: '20px',
     borderRadius: '6px',
     border: error 
-      ? `2px solid ${colors.statusUnpaid}` 
-      : `2px solid ${checked ? colors.primary : 'rgba(255, 255, 255, 0.2)'}`,
+      ? `2px solid ${theme.danger}`
+      : `2px solid ${checked ? theme.primary : theme.inputBorder}`,
     background: checked 
-      ? colors.primary 
-      : 'rgba(255, 255, 255, 0.05)',
+      ? theme.primary
+      : theme.input,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -51,7 +52,7 @@ const Checkbox: React.FC<CheckboxProps> = ({
             {checked && (
               <Check 
                 size={14} 
-                className="text-white" 
+                style={{ color: theme.isLight ? theme.text : '#FFFFFF' }}
                 strokeWidth={3}
               />
             )}
@@ -62,7 +63,7 @@ const Checkbox: React.FC<CheckboxProps> = ({
           <span 
             className="text-sm flex-1"
             style={{ 
-              color: error ? colors.statusUnpaid : colors.textPrimary,
+              color: error ? theme.danger : theme.text,
               opacity: disabled ? 0.5 : 1,
             }}
           >
@@ -72,13 +73,13 @@ const Checkbox: React.FC<CheckboxProps> = ({
       </label>
 
       {error && (
-        <p className="text-xs mt-2 ml-8" style={{ color: colors.statusUnpaid }}>
+        <p className="text-xs mt-2 ml-8" style={{ color: theme.danger }}>
           {error}
         </p>
       )}
 
       {!error && helperText && (
-        <p className="text-xs mt-2 ml-8" style={{ color: colors.textSecondary }}>
+        <p className="text-xs mt-2 ml-8" style={{ color: theme.textSec }}>
           {helperText}
         </p>
       )}

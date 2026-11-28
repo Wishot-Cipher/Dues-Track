@@ -3,15 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { Home, ArrowLeft, Search, AlertTriangle } from 'lucide-react';
 import { colors, gradients } from '@/config/colors';
 import { LogoCompact } from '@/components/ui/Logo';
+import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 export default function NotFoundPage() {
   const navigate = useNavigate();
+  const theme = useThemeTokens();
 
   return (
     <div
       className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden"
       style={{
-        background: 'radial-gradient(ellipse at top, #1A0E09 0%, #0F0703 100%)',
+        background: theme.bgWash,
+        color: theme.text,
       }}
     >
       {/* Background Effects */}
@@ -112,10 +115,10 @@ export default function NotFoundPage() {
           transition={{ delay: 0.2 }}
           className="mb-8"
         >
-          <h1 className="text-2xl font-bold text-white mb-3">
+          <h1 className="text-2xl font-bold mb-3" style={{ color: theme.text }}>
             Page Not Found
           </h1>
-          <p className="text-base" style={{ color: colors.textSecondary }}>
+          <p className="text-base" style={{ color: theme.textSec }}>
             Oops! The page you're looking for doesn't exist or may have been moved.
           </p>
         </motion.div>
@@ -127,8 +130,9 @@ export default function NotFoundPage() {
           transition={{ delay: 0.3 }}
           className="mb-8 p-4 rounded-xl"
           style={{ 
-            background: 'rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            background: theme.card,
+            border: `1px solid ${theme.cardBorder}`,
+            boxShadow: theme.shadow,
           }}
         >
           <div className="flex items-center gap-3 text-left">
@@ -138,7 +142,7 @@ export default function NotFoundPage() {
             >
               <Search className="w-5 h-5" style={{ color: colors.primary }} />
             </div>
-            <p className="text-sm" style={{ color: colors.textSecondary }}>
+            <p className="text-sm" style={{ color: theme.textSec }}>
               Try going back to the dashboard or check if the URL is correct.
             </p>
           </div>
@@ -155,13 +159,13 @@ export default function NotFoundPage() {
             onClick={() => navigate(-1)}
             className="px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all"
             style={{
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              color: colors.textPrimary,
+              background: theme.overlay,
+              border: `1px solid ${theme.divider}`,
+              color: theme.text,
             }}
             whileHover={{ 
               scale: 1.02,
-              background: 'rgba(255, 255, 255, 0.08)',
+              background: theme.cardHover,
             }}
             whileTap={{ scale: 0.98 }}
           >
@@ -174,7 +178,7 @@ export default function NotFoundPage() {
             className="px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all"
             style={{
               background: gradients.primary,
-              color: 'white',
+              color: theme.isLight ? '#0F0703' : '#FFFFFF',
               boxShadow: `0 4px 20px ${colors.primary}40`,
             }}
             whileHover={{ 
@@ -194,7 +198,7 @@ export default function NotFoundPage() {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
           className="mt-8 text-xs"
-          style={{ color: colors.textMuted }}
+          style={{ color: theme.textTer }}
         >
           If you believe this is an error, please{' '}
           <button

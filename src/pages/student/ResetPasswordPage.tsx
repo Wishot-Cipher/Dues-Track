@@ -21,36 +21,35 @@ import {
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import PageWrapper from '@/components/ui/PageWrapper';
+import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 // ── Design tokens ─────────────────────────────────────────────────
-const tk = {
-  bg:            '#080401',
-  surface:       'rgba(255,255,255,0.03)',
-  border:        'rgba(255,255,255,0.07)',
-  borderFocus:   'rgba(255,104,3,0.55)',
-  primary:       '#FF6803',
-  primaryGlow:   'rgba(255,104,3,0.22)',
-  mint:          '#30FFAC',
-  mintBg:        'rgba(48,255,172,0.07)',
-  mintBorder:    'rgba(48,255,172,0.2)',
-  danger:        '#FF4444',
-  dangerBg:      'rgba(255,68,68,0.08)',
-  dangerBorder:  'rgba(255,68,68,0.28)',
-  warn:          '#F59E0B',
-  textPrimary:   '#FFFFFF',
-  textSecondary: 'rgba(255,255,255,0.55)',
-  textTertiary:  'rgba(255,255,255,0.3)',
-  textMuted:     'rgba(255,255,255,0.18)',
-};
-
-// ── Strength ───────────────────────────────────────────────────────
-const STRENGTH_CONFIG = [
-  { label: 'Too short', color: tk.danger,  width: '15%'  },
-  { label: 'Weak',      color: '#FF6B35',  width: '30%'  },
-  { label: 'Fair',      color: tk.warn,    width: '55%'  },
-  { label: 'Good',      color: '#84CC16',  width: '75%'  },
-  { label: 'Strong',    color: tk.mint,    width: '100%' },
-];
+function useResetTokens() {
+  const theme = useThemeTokens();
+  return {
+    bg: theme.bg,
+    surface: theme.card,
+    input: theme.input,
+    border: theme.cardBorder,
+    inputBorder: theme.inputBorder,
+    borderFocus: theme.primaryRing,
+    primary: theme.primary,
+    primaryGlow: theme.primarySoft,
+    mint: theme.mint,
+    mintBg: `${theme.mint}12`,
+    mintBorder: `${theme.mint}40`,
+    danger: theme.danger,
+    dangerBg: `${theme.danger}12`,
+    dangerBorder: `${theme.danger}40`,
+    warn: theme.amber,
+    textPrimary: theme.text,
+    textSecondary: theme.textSec,
+    textTertiary: theme.textTer,
+    textMuted: theme.textTer,
+    primaryText: theme.isLight ? '#0F0703' : '#FFFFFF',
+    shadow: theme.shadowLg,
+  };
+}
 
 function calcStrength(pw: string): number {
   if (pw.length === 0) return -1;
@@ -100,6 +99,7 @@ function SecureInput({
   placeholder: string; disabled?: boolean; autoComplete?: string;
   suffix?: React.ReactNode;
 }) {
+  const tk = useResetTokens();
   const [show, setShow] = useState(false);
   const [focused, setFocused] = useState(false);
 
@@ -111,8 +111,8 @@ function SecureInput({
       </label>
       <div className="relative flex items-center rounded-2xl transition-all duration-200"
         style={{
-          background: focused ? 'rgba(255,104,3,0.04)' : tk.surface,
-          border: `1px solid ${focused ? tk.borderFocus : tk.border}`,
+          background: focused ? 'rgba(255,104,3,0.04)' : tk.input,
+          border: `1px solid ${focused ? tk.borderFocus : tk.inputBorder}`,
           boxShadow: focused ? `0 0 0 3px ${tk.primaryGlow}, inset 0 1px 0 rgba(255,255,255,0.03)` : 'none',
         }}>
         <Lock className="absolute left-4 w-4 h-4 shrink-0 transition-colors duration-200"
@@ -126,7 +126,8 @@ function SecureInput({
           autoComplete={autoComplete}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          className="w-full pl-11 pr-11 py-3.5 bg-transparent text-sm text-white placeholder:text-white/15 outline-none font-mono tracking-wider"
+          className="w-full pl-11 pr-11 py-3.5 bg-transparent text-sm placeholder:text-stone-500 dark:placeholder:text-white/30 outline-none font-mono tracking-wider"
+          style={{ color: tk.textPrimary }}
         />
         <button type="button" onClick={() => setShow(s => !s)} tabIndex={-1}
           className="absolute right-4 p-0.5 transition-colors duration-150"
@@ -141,9 +142,16 @@ function SecureInput({
 
 // ── Strength meter ─────────────────────────────────────────────────
 function StrengthMeter({ password }: { password: string }) {
+  const tk = useResetTokens();
   const strength = calcStrength(password);
   if (strength < 0) return null;
-  const cfg = STRENGTH_CONFIG[strength];
+  const cfg = [
+    { label: 'Too short', color: tk.danger, width: '15%' },
+    { label: 'Weak', color: '#FF6B35', width: '30%' },
+    { label: 'Fair', color: tk.warn, width: '55%' },
+    { label: 'Good', color: '#84CC16', width: '75%' },
+    { label: 'Strong', color: tk.mint, width: '100%' },
+  ][strength];
   const reqs = [
     { label: 'At least 8 characters', met: password.length >= 8 },
     { label: 'Uppercase letter',       met: /[A-Z]/.test(password) },
@@ -195,6 +203,7 @@ function Banner({ variant, icon, children }: {
   variant: 'info' | 'error' | 'success' | 'warn';
   icon: React.ReactNode; children: React.ReactNode;
 }) {
+  const tk = useResetTokens();
   const styles = {
     info:    { bg: tk.mintBg,   border: tk.mintBorder,   color: tk.mint   },
     error:   { bg: tk.dangerBg, border: tk.dangerBorder, color: tk.danger  },
@@ -218,13 +227,14 @@ function Banner({ variant, icon, children }: {
 function SubmitButton({ loading, disabled, children }: {
   loading?: boolean; disabled?: boolean; children: React.ReactNode;
 }) {
+  const tk = useResetTokens();
   const isDisabled = loading || disabled;
   return (
     <motion.button type="submit" disabled={isDisabled}
       className="w-full py-4 rounded-2xl text-sm font-bold tracking-wide relative overflow-hidden"
       style={{
         background: isDisabled ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg, #FF6803 0%, #FF9040 100%)',
-        color: isDisabled ? tk.textMuted : '#fff',
+        color: isDisabled ? tk.textMuted : tk.primaryText,
         boxShadow: isDisabled ? 'none' : '0 10px 30px rgba(255,104,3,0.4)',
         cursor: isDisabled ? 'not-allowed' : 'pointer',
         border: `1px solid ${isDisabled ? tk.border : 'transparent'}`,
@@ -257,6 +267,7 @@ function SubmitButton({ loading, disabled, children }: {
 type Step = 'reset' | 'done';
 
 export default function ResetPasswordPage() {
+  const tk = useResetTokens();
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -330,9 +341,10 @@ export default function ResetPasswordPage() {
       <div
         className="relative w-full max-w-lg min-h-screen sm:min-h-0 sm:rounded-[40px] overflow-hidden"
         style={{
-          background: 'linear-gradient(145deg, #0b0502 0%, #0f0603 100%)',
-          border: '1px solid rgba(255,104,3,0.1)',
-          boxShadow: '0 40px 120px rgba(0,0,0,0.9)',
+          background: tk.surface,
+          color: tk.textPrimary,
+          border: `1px solid ${tk.border}`,
+          boxShadow: tk.shadow,
         }}
       >
         <VaultGeometry />
@@ -360,14 +372,14 @@ export default function ResetPasswordPage() {
                   <AlertCircle className="w-8 h-8" style={{ color: tk.danger }} />
                 </div>
                 <div>
-                  <h2 className="text-2xl font-extrabold text-white mb-2">Link invalid</h2>
+                  <h2 className="text-2xl font-extrabold mb-2" style={{ color: tk.textPrimary }}>Link invalid</h2>
                   <p className="text-sm" style={{ color: tk.textSecondary }}>
                     This reset link is missing or malformed. Please request a new one from the login page.
                   </p>
                 </div>
                 <button onClick={() => navigate(loginPath)}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold text-white"
-                  style={{ background: 'linear-gradient(135deg, #FF6803, #FF9040)' }}>
+                  style={{ background: 'linear-gradient(135deg, #FF6803, #FF9040)', color: tk.primaryText }}>
                   Go to login
                 </button>
               </motion.div>
@@ -387,7 +399,7 @@ export default function ResetPasswordPage() {
                     <KeyRound className="w-3.5 h-3.5" />
                     Password Reset
                   </div>
-                  <h2 className="text-3xl font-extrabold text-white">Set new password</h2>
+                  <h2 className="text-3xl font-extrabold" style={{ color: tk.textPrimary }}>Set new password</h2>
                   <p className="mt-2 text-sm leading-6" style={{ color: tk.textSecondary }}>
                     Choose a strong password. You'll use it to sign in from now on.
                   </p>
@@ -492,7 +504,7 @@ export default function ResetPasswordPage() {
                 </div>
 
                 <div>
-                  <h2 className="text-3xl font-extrabold text-white">Password updated!</h2>
+                  <h2 className="text-3xl font-extrabold" style={{ color: tk.textPrimary }}>Password updated!</h2>
                   <p className="mt-3 text-sm leading-6" style={{ color: tk.textSecondary }}>
                     Your password has been reset successfully.
                     <br />Taking you to login…

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { X } from 'lucide-react'
-// colors and Button imports removed — not used in this component
+import { useThemeTokens } from '@/hooks/useThemeTokens'
 
 type Size = 'sm' | 'md' | 'lg' | 'xl' | 'full'
 
@@ -25,6 +25,8 @@ const Modal: React.FC<ModalProps> = ({
   closeOnOverlayClick = true,
   showCloseButton = true,
 }) => {
+  const theme = useThemeTokens()
+
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden'
@@ -67,18 +69,19 @@ const Modal: React.FC<ModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn"
-      style={{ background: 'rgba(0, 0, 0, 0.8)' }}
+      style={{ background: theme.isLight ? 'rgba(15, 7, 3, 0.32)' : 'rgba(0, 0, 0, 0.8)' }}
       onClick={handleOverlayClick}
       role="dialog"
       aria-modal="true"
       aria-label={typeof title === 'string' ? title : 'Modal'}
     >
       <div
-        className={`relative backdrop-blur-2xl rounded-2xl w-full ${sizes[size]} max-h-[90vh] overflow-auto animate-slideUp`}
+        className={`theme-modal relative backdrop-blur-2xl rounded-2xl w-full ${sizes[size]} max-h-[90vh] overflow-auto animate-slideUp`}
         style={{
-          background: 'rgba(26, 14, 9, 0.95)',
-          border: '1px solid rgba(255, 104, 3, 0.3)',
-          boxShadow: '0 20px 60px 0 rgba(255, 104, 3, 0.4)',
+          background: theme.card,
+          color: theme.text,
+          border: `1px solid ${theme.cardBorder}`,
+          boxShadow: theme.shadowLg,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -86,8 +89,8 @@ const Modal: React.FC<ModalProps> = ({
         <div
           className="flex items-center justify-between p-6 border-b sticky top-0 z-10"
           style={{
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            background: 'rgba(26, 14, 9, 0.95)',
+            borderColor: theme.divider,
+            background: theme.card,
             backdropFilter: 'blur(20px)',
           }}
         >
@@ -96,6 +99,7 @@ const Modal: React.FC<ModalProps> = ({
             <button
               onClick={onClose}
               className="p-2 rounded-lg hover:bg-white/10 transition-colors"
+              style={{ color: theme.text }}
               aria-label="Close modal"
             >
               <X size={24} />
@@ -111,8 +115,8 @@ const Modal: React.FC<ModalProps> = ({
           <div
             className="flex items-center justify-end gap-3 p-6 border-t sticky bottom-0"
             style={{
-              borderColor: 'rgba(255, 255, 255, 0.1)',
-              background: 'rgba(26, 14, 9, 0.95)',
+              borderColor: theme.divider,
+              background: theme.card,
               backdropFilter: 'blur(20px)',
             }}
           >

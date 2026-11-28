@@ -12,7 +12,7 @@
  *     label ("Faculties" / breadcrumb). Right = a "Manage structure" menu
  *     (Add faculty, Invite founder) — ONE consistent, learnable location
  *     for structure actions regardless of auth state or empty/populated.
- *     Unauthenticated taps route through login (returnTo).
+ *     Adding a faculty uses the public structure-creation RPC.
  *  5. Empty state (no faculties) is still a strong onboarding moment, but
  *     now reinforces the SAME "Manage structure" affordance rather than
  *     being a one-off appearance.
@@ -158,12 +158,10 @@ function NotFoundScreen({ orgSlug, onBack, tk }: { orgSlug?: string; onBack: () 
 // ── Empty state — no faculties exist yet ──────────────────────────────────────
 
 function NoFacultiesEmptyState({
-  isAuthenticated,
   tk,
   onAddFaculty,
   onInvite,
 }: {
-  isAuthenticated: boolean;
   tk: OT;
   onAddFaculty: () => void;
   onInvite?: React.ReactNode;
@@ -217,7 +215,7 @@ function NoFacultiesEmptyState({
         whileTap={{ scale: 0.97 }}
       >
         <Plus className="w-4 h-4" />
-        {isAuthenticated ? 'Create the first faculty' : 'Sign in to create a faculty'}
+        Create the first faculty
       </motion.button>
 
       {onInvite && (
@@ -501,8 +499,8 @@ function SwitchModal({ targetGroup, currentGroupName, org, tk, onSwitch, onStay 
 //
 // One consistent dropdown for ALL structure-management actions — Add
 // faculty + Invite a faculty founder. Lives in the context bar, visible
-// regardless of auth state (unauthenticated tap routes through login via
-// goToAddFaculty's returnTo). This replaces the old pattern of scattering
+// regardless of auth state; adding a faculty is available before sign-in.
+// This replaces the old pattern of scattering
 // these actions across the toolbar / sidebar / empty-state depending on
 // context — now there's exactly ONE learnable location.
 function ManageStructureMenu({
@@ -737,12 +735,8 @@ export default function OrgOverviewPage() {
   // ── Navigation ─────────────────────────────────────────────────────────────
   const goToAddFaculty = useCallback(() => {
     if (!orgSlug) return;
-    if (isAuthenticated) {
-      navigate(`/${orgSlug}/add-faculty`);
-    } else {
-      navigate(`/${orgSlug}/login?returnTo=/${orgSlug}/add-faculty`);
-    }
-  }, [orgSlug, isAuthenticated, navigate]);
+    navigate(`/${orgSlug}/add-faculty`);
+  }, [orgSlug, navigate]);
 
   const handleGroupClick = useCallback((group: OrganizationGroup) => {
     if (!orgSlug) return;
@@ -1032,7 +1026,6 @@ export default function OrgOverviewPage() {
                     {/* ── Empty: org has no faculties yet ── */}
                     {isEmpty && (
                       <NoFacultiesEmptyState
-                        isAuthenticated={isAuthenticated}
                         tk={tk}
                         onAddFaculty={goToAddFaculty}
                         onInvite={

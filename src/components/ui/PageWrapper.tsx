@@ -41,6 +41,7 @@ export default function PageWrapper({
         minHeight: '100dvh', // Dynamic viewport height for mobile
         width: '100%',
         background: tk.bgWash,
+        color: tk.text,
         ...style,
       }}
     >

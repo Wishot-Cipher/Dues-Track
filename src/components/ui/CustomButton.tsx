@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { colors, gradients, glows } from '../../config/colors'
 import { motion } from 'framer-motion'
 import haptics from '@/lib/haptics'
+import { useThemeTokens } from '@/hooks/useThemeTokens'
 
 type Variant = 'primary' | 'secondary' | 'success' | 'danger' | 'ghost'
 type Size = 'sm' | 'md' | 'lg'
@@ -33,23 +34,24 @@ const CustomButton: React.FC<CustomButtonProps> = ({
   size = 'md',
 }) => {
   const [isHovered, setIsHovered] = React.useState(false)
+  const theme = useThemeTokens()
 
   const variants: Record<Variant, { background: string; color: string; hoverGlow: string; border?: string }>
     = {
       primary: {
         background: gradients.primary,
-        color: colors.textPrimary,
+        color: theme.isLight ? theme.text : colors.textPrimary,
         hoverGlow: glows.amber,
       },
       secondary: {
-        background: 'rgba(255, 255, 255, 0.1)',
-        color: colors.textPrimary,
+        background: theme.overlay,
+        color: theme.text,
         hoverGlow: glows.mint,
-        border: '1px solid rgba(255, 255, 255, 0.2)',
+        border: `1px solid ${theme.inputBorder}`,
       },
       success: {
         background: gradients.secondary,
-        color: colors.textPrimary,
+        color: '#0F0703',
         hoverGlow: glows.green,
       },
       danger: {
@@ -59,7 +61,7 @@ const CustomButton: React.FC<CustomButtonProps> = ({
       },
       ghost: {
         background: 'transparent',
-        color: colors.textPrimary,
+        color: theme.text,
         hoverGlow: 'none',
         border: '1px solid transparent',
       },

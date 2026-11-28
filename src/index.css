@@ -53,6 +53,22 @@ html[data-theme="light"] nav.fixed .text-white {
   color: #0F0703 !important;
 }
 
+html[data-theme="light"] .contribute-page .text-white {
+  color: #0F0703 !important;
+}
+
+html[data-theme="light"] .contribute-page [class~="text-white/70"] {
+  color: rgba(15, 7, 3, 0.7) !important;
+}
+
+html[data-theme="light"] .theme-modal .text-white {
+  color: #0F0703 !important;
+}
+
+html[data-theme="light"] .theme-modal [class~="text-white/70"] {
+  color: rgba(15, 7, 3, 0.7) !important;
+}
+
 #root {
   display: flex;
   flex-direction: column;

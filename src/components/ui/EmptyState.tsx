@@ -1,8 +1,8 @@
 import type React from 'react';
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { colors, gradients } from '@/config/colors';
 import { Wallet, Search, AlertTriangle, CheckCircle2, Inbox, CreditCard, Receipt, Trophy } from 'lucide-react';
+import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 type IllustrationType = 'inbox' | 'search' | 'error' | 'success' | 'payments' | 'wallet' | 'receipt' | 'achievement';
 
@@ -25,41 +25,42 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   size = 'md',
   animated = true,
 }) => {
+  const theme = useThemeTokens();
   const illustrationConfig: Record<IllustrationType, { Icon: typeof Wallet; color: string; gradient: string }> = {
     inbox: { 
       Icon: Inbox, 
-      color: colors.primary, 
-      gradient: 'linear-gradient(135deg, rgba(255, 104, 3, 0.15) 0%, rgba(255, 172, 95, 0.1) 100%)' 
+      color: theme.primary,
+      gradient: `linear-gradient(135deg, ${theme.primarySoft} 0%, ${theme.cardHover} 100%)`,
     },
     search: { 
       Icon: Search, 
-      color: colors.accentCyan, 
-      gradient: 'linear-gradient(135deg, rgba(0, 230, 255, 0.15) 0%, rgba(138, 43, 226, 0.1) 100%)' 
+      color: theme.blue,
+      gradient: `linear-gradient(135deg, ${theme.blue}22 0%, ${theme.purple}18 100%)`,
     },
     error: { 
       Icon: AlertTriangle, 
-      color: colors.error, 
-      gradient: 'linear-gradient(135deg, rgba(255, 77, 77, 0.15) 0%, rgba(255, 195, 0, 0.1) 100%)' 
+      color: theme.danger,
+      gradient: `linear-gradient(135deg, ${theme.danger}22 0%, ${theme.amber}18 100%)`,
     },
     success: { 
       Icon: CheckCircle2, 
-      color: colors.accentMint, 
-      gradient: 'linear-gradient(135deg, rgba(48, 255, 172, 0.15) 0%, rgba(22, 244, 86, 0.1) 100%)' 
+      color: theme.mint,
+      gradient: `linear-gradient(135deg, ${theme.mint}22 0%, ${theme.primarySoft} 100%)`,
     },
     payments: { 
       Icon: CreditCard, 
-      color: colors.primary, 
-      gradient: 'linear-gradient(135deg, rgba(255, 104, 3, 0.15) 0%, rgba(48, 255, 172, 0.1) 100%)' 
+      color: theme.primary,
+      gradient: `linear-gradient(135deg, ${theme.primarySoft} 0%, ${theme.mint}18 100%)`,
     },
     wallet: { 
       Icon: Wallet, 
-      color: colors.accentMint, 
-      gradient: 'linear-gradient(135deg, rgba(48, 255, 172, 0.15) 0%, rgba(0, 230, 255, 0.1) 100%)' 
+      color: theme.mint,
+      gradient: `linear-gradient(135deg, ${theme.mint}22 0%, ${theme.blue}18 100%)`,
     },
     receipt: { 
       Icon: Receipt, 
-      color: colors.primary, 
-      gradient: gradients.glass 
+      color: theme.primary,
+      gradient: `linear-gradient(135deg, ${theme.primarySoft} 0%, ${theme.cardHover} 100%)`,
     },
     achievement: { 
       Icon: Trophy, 
@@ -84,8 +85,8 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         <motion.div
           className={`${config.iconBox} rounded-2xl flex items-center justify-center mb-6`}
           style={{
-            background: `${colors.primary}10`,
-            border: `1px solid ${colors.primary}30`,
+            background: theme.primarySoft,
+            border: `1px solid ${theme.primaryRing}`,
           }}
           initial={animated ? { scale: 0, rotate: -180 } : undefined}
           animate={animated ? { scale: 1, rotate: 0 } : undefined}
@@ -128,7 +129,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
       {/* Title */}
       <h3 
         className={`${config.title} font-bold mb-2`}
-        style={{ color: colors.textPrimary }}
+        style={{ color: theme.text }}
       >
         {title}
       </h3>
@@ -137,7 +138,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
       {description && (
         <p 
           className={`${config.desc} max-w-md mb-4`}
-          style={{ color: colors.textSecondary }}
+          style={{ color: theme.textSec }}
         >
           {description}
         </p>
@@ -176,27 +177,30 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 export default EmptyState;
 
 // Pre-built empty state variants for common use cases
-export const NoPaymentsState = ({ onAction }: { onAction?: () => void }) => (
-  <EmptyState
-    illustration="payments"
-    title="No payments yet"
-    description="You haven't made any payments. Start by checking your pending dues."
-    action={
-      onAction && (
-        <button
-          onClick={onAction}
-          className="px-6 py-2.5 rounded-xl font-semibold text-sm transition-transform hover:scale-105"
-          style={{
-            background: 'linear-gradient(135deg, #FF6803 0%, #FFAC5F 100%)',
-            color: 'white',
-          }}
-        >
-          View Pending Dues
-        </button>
-      )
-    }
-  />
-);
+export const NoPaymentsState = ({ onAction }: { onAction?: () => void }) => {
+  const theme = useThemeTokens();
+  return (
+    <EmptyState
+      illustration="payments"
+      title="No payments yet"
+      description="You haven't made any payments. Start by checking your pending dues."
+      action={
+        onAction && (
+          <button
+            onClick={onAction}
+            className="px-6 py-2.5 rounded-xl font-semibold text-sm transition-transform hover:scale-105"
+            style={{
+              background: 'linear-gradient(135deg, #FF6803 0%, #FFAC5F 100%)',
+              color: theme.isLight ? theme.text : '#FFFFFF',
+            }}
+          >
+            View Pending Dues
+          </button>
+        )
+      }
+    />
+  );
+};
 
 export const AllPaidState = () => (
   <EmptyState
