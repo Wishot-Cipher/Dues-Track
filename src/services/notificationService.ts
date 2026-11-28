@@ -1,5 +1,6 @@
-import { supabase } from '@/config/supabase';
+import { getStoredAccessToken, supabase } from '@/config/supabase';
 import { getOrgScope } from '@/utils/orgScope';
+import { toAppUrl } from '@/utils/notificationLinks';
 
 export type NotificationType = 'welcome' | 'payment_approved' | 'payment_rejected' | 'payment_pending' | 'payment_waived' | 'system';
 
@@ -9,6 +10,7 @@ interface CreateNotificationParams {
   title: string;
   message: string;
   relatedPaymentId?: string;
+  pushBody?: string;
 }
 
 /**
@@ -23,17 +25,23 @@ async function sendPushNotification(
 ): Promise<boolean> {
   try {
     // Current logged-in user is the caller
-    const callerId = localStorage.getItem('pvx_member_id') || localStorage.getItem('current_user_id');
+    const callerId = localStorage.getItem('pvx_member_id');
+    const accessToken = getStoredAccessToken();
+    if (!callerId || !accessToken) return false;
     
-    const res = await fetch('/api/notifications/send-push', {
+    const res = await fetch('/api/notifications', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
       body: JSON.stringify({
-        callerId: callerId || userId,
+        action: 'send-push',
+        callerId,
         userId,
         title,
         body,
-        url: url || '/',
+        url: toAppUrl(url || '/dashboard'),
         tag: tag || 'general',
       }),
     });
@@ -67,6 +75,10 @@ class NotificationService {
         link,
         is_read: false,
       };
+      if (params.relatedPaymentId) {
+        insertData.related_type = 'payment';
+        insertData.related_id = params.relatedPaymentId;
+      }
       if (scope) {
         insertData.organization_id = scope.orgId;
         insertData.group_id = scope.groupId;
@@ -75,6 +87,14 @@ class NotificationService {
       const { error } = await supabase.from('notifications').insert(insertData);
 
       if (error) {
+        if (
+          params.type === 'payment_pending' &&
+          params.relatedPaymentId &&
+          error.code === '23505' &&
+          error.message.includes('notifications_payment_event_once')
+        ) {
+          return true;
+        }
         console.error('Error creating notification:', error);
         return false;
       }
@@ -88,9 +108,9 @@ class NotificationService {
       void sendPushNotification(
         params.recipientId,
         params.title,
-        params.message,
+        params.pushBody ?? params.message,
         link || '/notifications',
-        params.type,
+        `${params.type}:${params.relatedPaymentId ?? 'general'}`,
       );
 
       return true;
@@ -126,24 +146,14 @@ class NotificationService {
     const message = `Great news ${userName}! Your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" has been approved by the admin. Keep up the good work!`;
     
     // Send in-app notification
-    const inAppResult = await this.createNotification({
+    return this.createNotification({
       recipientId: userId,
       type: 'payment_approved',
       title,
       message,
       relatedPaymentId: paymentId,
+      pushBody: `Your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" has been approved!`,
     });
-
-    // Also send push notification (non-blocking)
-    sendPushNotification(
-      userId,
-      title,
-      `Your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" has been approved!`,
-      `/payment/${paymentId}`,
-      'payment-approved'
-    ).catch(() => {}); // Ignore push failures
-
-    return inAppResult;
   }
 
   /**
@@ -161,24 +171,14 @@ class NotificationService {
     const message = `Hi ${userName}, your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" was rejected. Reason: ${rejectionReason}. You can resubmit your payment from the payment details page.`;
     
     // Send in-app notification
-    const inAppResult = await this.createNotification({
+    return this.createNotification({
       recipientId: userId,
       type: 'payment_rejected',
       title,
       message,
       relatedPaymentId: paymentId,
+      pushBody: `Your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" was rejected. Reason: ${rejectionReason}`,
     });
-
-    // Also send push notification (non-blocking)
-    sendPushNotification(
-      userId,
-      title,
-      `Your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" was rejected. Reason: ${rejectionReason}`,
-      `/payment/${paymentId}`,
-      'payment-rejected'
-    ).catch(() => {}); // Ignore push failures
-
-    return inAppResult;
   }
 
   /**
@@ -221,23 +221,13 @@ class NotificationService {
     const message = `Hi ${userName}! Your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" has been waived. Reason: ${waiverReason}. You don't need to make this payment.`;
     
     // Send in-app notification
-    const inAppResult = await this.createNotification({
+    return this.createNotification({
       recipientId: userId,
       type: 'payment_waived',
       title,
       message,
+      pushBody: `Your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" has been waived!`,
     });
-
-    // Also send push notification for waived payments (good news!)
-    sendPushNotification(
-      userId,
-      title,
-      `Your payment of ₦${amount.toLocaleString()} for "${paymentTypeName}" has been waived!`,
-      '/dashboard',
-      'payment-waived'
-    ).catch(() => {}); // Ignore push failures
-
-    return inAppResult;
   }
 
   /**

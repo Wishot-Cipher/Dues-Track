@@ -62,7 +62,16 @@ registerRoute(
 self.addEventListener('push', (event) => {
   console.log('[SW] Push event received:', event);
   
-  let data = {
+  let data: {
+    title: string;
+    body: string;
+    icon: string;
+    badge: string;
+    tag: string;
+    url?: string;
+    data?: Record<string, unknown>;
+    requireInteraction?: boolean;
+  } = {
     title: 'Payvexo',
     body: 'You have a new notification',
     icon: '/app-icon.png',
@@ -90,8 +99,11 @@ self.addEventListener('push', (event) => {
     badge: data.badge || '/app-icon.png',
     tag: data.tag || 'general',
     // vibrate is supported in service workers but not in TS NotificationOptions
-    data: data.data || { url: '/' },
-    requireInteraction: (data as { requireInteraction?: boolean }).requireInteraction || false,
+    data: {
+      ...(data.data || {}),
+      url: data.url || (typeof data.data?.url === 'string' ? data.data.url : '/'),
+    },
+    requireInteraction: data.requireInteraction || false,
   };
   
   event.waitUntil(
@@ -105,7 +117,7 @@ self.addEventListener('notificationclick', (event) => {
 
   event.notification.close();
 
-  let urlToOpen = event.notification.data?.url || '/';
+  const rawUrl = event.notification.data?.url;
 
   // Handle action clicks
   if (event.action === 'dismiss') {
@@ -113,7 +125,7 @@ self.addEventListener('notificationclick', (event) => {
   }
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
       // Multi-tenant prefix: payment/claim notifications are sent with
       // bare paths like /payment/abc or /dashboard. Those 404 inside an
       // org because the actual route is /<orgSlug>/payment/abc. If we
@@ -136,36 +148,46 @@ self.addEventListener('notificationclick', (event) => {
           return null;
         })();
 
-        if (orgSlug && urlToOpen.startsWith('/') && !urlToOpen.startsWith(`/${orgSlug}/`) && urlToOpen !== `/${orgSlug}`) {
-          // Also normalise legacy plural paths the same way the in-app
-          // notification handler does, so a stale notification still
-          // lands on the right page after the prefix is applied.
-          if (urlToOpen.startsWith('/payments/') && !urlToOpen.includes('/history')) {
-            urlToOpen = `/payment/${urlToOpen.replace('/payments/', '')}`;
-          }
-          if (urlToOpen.startsWith('/claims/')) {
-            const id = urlToOpen.replace('/claims/', '').split('/')[0];
-            if (id) urlToOpen = `/claim/${id}/decide`;
-          }
-          urlToOpen = `/${orgSlug}${urlToOpen}`;
+        let targetUrl: URL;
+        try {
+          targetUrl = new URL(typeof rawUrl === 'string' ? rawUrl : '/', self.location.origin);
+          if (targetUrl.origin !== self.location.origin) targetUrl = new URL('/', self.location.origin);
+        } catch {
+          targetUrl = new URL('/', self.location.origin);
         }
+
+        const rootPaths = new Set([
+          'dashboard', 'events', 'claim', 'payments', 'notifications', 'groups', 'tickets',
+          'payment', 'receipt', 'profile', 'settings', 'change-password', 'complete-profile',
+          'verify-email', 'confirm-delete', 'admin', 'overview', 'add-faculty', 'f', 'd', 'g',
+          'contribute', 'donate', 'join', 'ticket', 'forgot-password', 'reset-password',
+          'login',
+        ]);
+        const firstSegment = targetUrl.pathname.split('/').filter(Boolean)[0];
+        if (
+          orgSlug &&
+          firstSegment &&
+          firstSegment !== encodeURIComponent(orgSlug) &&
+          rootPaths.has(firstSegment)
+        ) {
+          targetUrl.pathname = `/${encodeURIComponent(orgSlug)}${targetUrl.pathname}`;
+        }
+
+        const urlToOpen = targetUrl.href;
+
+        for (const client of clientList) {
+          try {
+            if (new URL(client.url).origin !== self.location.origin) continue;
+            await client.focus();
+            await client.navigate(urlToOpen);
+            return;
+          } catch {
+            continue;
+          }
+        }
+        if (self.clients.openWindow) return self.clients.openWindow(urlToOpen);
       } catch (e) {
         console.warn('[SW] Failed to apply org prefix to notification URL', e);
-      }
-
-      // Check if there's already a window/tab open
-      for (const client of clientList) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          client.focus();
-          if ('navigate' in client) {
-            (client as { navigate: (url: string) => void }).navigate(urlToOpen);
-          }
-          return;
-        }
-      }
-      // If no window is open, open a new one
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(urlToOpen);
       }
     })
   );

@@ -6,6 +6,7 @@
 
 import { supabase, getStoredAccessToken } from '@/config/supabase';
 import { clearAppStorage } from '@/utils/orgScope';
+import { readLocalMemberSession } from '@/utils/memberSession';
 import type { OrganizationMember, MemberAdmin, Organization, OrganizationGroup, AggregatedPermissions } from '@/types/multiTenant';
 
 // ============================================================
@@ -15,7 +16,7 @@ import type { OrganizationMember, MemberAdmin, Organization, OrganizationGroup, 
 export interface MultiTenantLoginResponse {
   member: OrganizationMember;
   organization: Organization;
-  group: OrganizationGroup;
+  group: OrganizationGroup | null;
   adminRecords: MemberAdmin[];
   mustChangePassword: boolean;
 }
@@ -55,6 +56,15 @@ const LAYER_ACTING = 2;
 const LAYER_FULL = 4;
 const layerOf = (a: MemberAdmin): number => Number((a as unknown as Record<string, unknown>).verification_layer ?? 0);
 
+function isAuthRejection(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { code?: unknown; status?: unknown; message?: unknown };
+  return candidate.status === 401
+    || candidate.code === 'PGRST301'
+    || candidate.code === 'PGRST303'
+    || (typeof candidate.message === 'string' && /\bjwt\b/i.test(candidate.message));
+}
+
 // ============================================================
 // SERVICE
 // ============================================================
@@ -88,13 +98,13 @@ export const multiTenantAuthService = {
       }
 
       const org = json.organization as Organization;
-      const grp = json.group as OrganizationGroup;
+      const grp = (json.group as OrganizationGroup | null) || null;
       const admins = (json.adminRecords || []) as MemberAdmin[];
 
       const fullMember: OrganizationMember = {
         ...(json.member as OrganizationMember),
         organization: org,
-        group: grp,
+        ...(grp ? { group: grp } : {}),
         admin_records: admins,
         admin_permissions: this.aggregatePermissions(admins),
       };
@@ -102,12 +112,12 @@ export const multiTenantAuthService = {
 
       // Persist the session token first so subsequent requests are authenticated.
       if (json.token) localStorage.setItem(SESSION_KEYS.JWT, json.token as string);
-      this.saveSession(fullMember, org);
+      this.saveSession(fullMember, org, grp);
 
       return {
         member: fullMember,
         organization: org,
-        group: grp || ({ id: fullMember.group_id } as OrganizationGroup),
+        group: grp,
         adminRecords: admins,
         mustChangePassword: !!json.mustChangePassword,
       };
@@ -142,6 +152,15 @@ export const multiTenantAuthService = {
       const updated = Array.isArray(data) && data.length > 0 ? data[0] : data;
       if (!updated) throw new Error('Failed to change password');
 
+      const cachedSession = this.getCachedSession();
+      if (cachedSession) {
+        this.saveSession(
+          { ...cachedSession.member, ...updated, force_password_change: false },
+          cachedSession.organization,
+          cachedSession.group,
+        );
+      }
+
       return updated as OrganizationMember;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to change password';
@@ -173,10 +192,13 @@ export const multiTenantAuthService = {
       const updated = Array.isArray(data) && data.length > 0 ? data[0] : data;
       if (!updated) throw new Error('Failed to update profile');
 
-      // Update session
-      const currentOrgSlug = localStorage.getItem(SESSION_KEYS.ORG_SLUG);
-      if (currentOrgSlug) {
-        this.saveSession(updated as OrganizationMember, { slug: currentOrgSlug } as Organization);
+      const cachedSession = this.getCachedSession();
+      if (cachedSession) {
+        this.saveSession(
+          { ...cachedSession.member, ...updated },
+          cachedSession.organization,
+          cachedSession.group,
+        );
       }
 
       return updated as OrganizationMember;
@@ -208,15 +230,99 @@ export const multiTenantAuthService = {
   /**
    * Save session to localStorage (minimal data only)
    */
-  saveSession(member: OrganizationMember, org: Organization): void {
+  saveSession(member: OrganizationMember, org: Organization, group?: OrganizationGroup | null): void {
     try {
       localStorage.setItem(SESSION_KEYS.AUTH_STATUS, 'active');
       localStorage.setItem(SESSION_KEYS.MEMBER_ID, member.id);
       localStorage.setItem(SESSION_KEYS.ORG_ID, member.organization_id);
       localStorage.setItem(SESSION_KEYS.ORG_SLUG, org.slug);
       localStorage.setItem(SESSION_KEYS.GROUP_ID, member.group_id || '');
+
+      if (org.id && org.name && org.slug && org.organization_type) {
+        const cachedMember: OrganizationMember = {
+          id: member.id,
+          organization_id: member.organization_id,
+          group_id: member.group_id || '',
+          full_name: member.full_name || '',
+          member_id: member.member_id || '',
+          force_password_change: Boolean(member.force_password_change),
+          login_count: Number(member.login_count || 0),
+          is_active: Boolean(member.is_active),
+          is_suspended: Boolean(member.is_suspended),
+          created_at: member.created_at || '',
+          updated_at: member.updated_at || '',
+          email: member.email,
+          phone: member.phone,
+          level: member.level,
+          section: member.section,
+          avatar_url: member.avatar_url,
+          organization: org,
+          group: group ?? member.group,
+          admin_records: member.admin_records || [],
+          admin_permissions: member.admin_permissions,
+        };
+        localStorage.setItem('pvx_session_cache', JSON.stringify({
+          member: cachedMember,
+          organization: org,
+          group: group ?? member.group ?? null,
+          adminRecords: cachedMember.admin_records,
+        }));
+      }
     } catch (error) {
       console.error('Error saving session:', error);
+    }
+  },
+
+  getCachedSession(): MultiTenantLoginResponse | null {
+    const localSession = readLocalMemberSession();
+    if (localSession.status !== 'valid') return null;
+
+    try {
+      const raw = localStorage.getItem('pvx_session_cache');
+      if (!raw) return null;
+      const cached: unknown = JSON.parse(raw);
+      if (!cached || typeof cached !== 'object') return null;
+
+      const snapshot = cached as Record<string, unknown>;
+      const member = snapshot.member as OrganizationMember | undefined;
+      const organization = snapshot.organization as Organization | undefined;
+      const group = (snapshot.group as OrganizationGroup | null | undefined) ?? null;
+      const adminRecords = Array.isArray(snapshot.adminRecords)
+        ? snapshot.adminRecords as MemberAdmin[]
+        : [];
+
+      if (
+        !member ||
+        !organization ||
+        typeof member.full_name !== 'string' ||
+        typeof member.member_id !== 'string' ||
+        member.is_active !== true ||
+        member.id !== localSession.memberId ||
+        member.organization_id !== localSession.orgId ||
+        organization.id !== localSession.orgId ||
+        organization.slug !== localSession.orgSlug
+      ) {
+        return null;
+      }
+
+      const fullMember: OrganizationMember = {
+        ...member,
+        organization,
+        ...(group ? { group } : {}),
+        admin_records: adminRecords,
+        admin_permissions: this.aggregatePermissions(adminRecords),
+      };
+
+      return {
+        member: fullMember,
+        organization,
+        group,
+        adminRecords,
+        mustChangePassword: Boolean(member.force_password_change),
+      };
+    } catch (error) {
+      console.warn('Could not restore cached member session:', error);
+      return null;
     }
   },
 
@@ -247,37 +353,57 @@ export const multiTenantAuthService = {
         .eq('organization_id', orgId)
         .single();
 
-      if (memberError || !member || !member.is_active) {
+      if (memberError) {
+        if (memberError.code === 'PGRST116' || isAuthRejection(memberError)) {
+          this.clearSession();
+          return null;
+        }
+        throw memberError;
+      }
+      if (!member || !member.is_active) {
         this.clearSession();
         return null;
       }
 
       // Fetch org
-      const { data: org } = await supabase
+      const { data: org, error: orgError } = await supabase
         .from('organizations')
         .select('*')
         .eq('id', orgId)
         .eq('is_active', true)
         .single();
 
+      if (orgError) {
+        if (orgError.code === 'PGRST116' || isAuthRejection(orgError)) {
+          this.clearSession();
+          return null;
+        }
+        throw orgError;
+      }
       if (!org) {
         this.clearSession();
         return null;
       }
 
       // Fetch group
-      const { data: grp } = await supabase
-        .from('organization_groups')
-        .select('*')
-        .eq('id', member.group_id)
-        .single();
+      let grp: OrganizationGroup | null = null;
+      if (member.group_id) {
+        const { data, error: groupError } = await supabase
+          .from('organization_groups')
+          .select('*')
+          .eq('id', member.group_id)
+          .single();
+        if (groupError && groupError.code !== 'PGRST116') throw groupError;
+        grp = data as OrganizationGroup | null;
+      }
 
       // Fetch admin records
-      const { data: adminRecords } = await supabase
+      const { data: adminRecords, error: adminError } = await supabase
         .from('member_admins')
         .select('*')
         .eq('member_id', memberId)
         .eq('is_active', true);
+      if (adminError) throw adminError;
 
       const admins = (adminRecords || []) as MemberAdmin[];
       const permissions = this.aggregatePermissions(admins);
@@ -285,7 +411,7 @@ export const multiTenantAuthService = {
       const fullMember: OrganizationMember = {
         ...(member as OrganizationMember),
         organization: org as Organization,
-        group: grp as OrganizationGroup,
+        ...(grp ? { group: grp } : {}),
         admin_records: admins,
         admin_permissions: permissions,
       };
@@ -293,19 +419,22 @@ export const multiTenantAuthService = {
       delete (fullMember as unknown as Record<string, unknown>).password_hash;
 
       // Refresh session storage with group scope
-      this.saveSession(fullMember, org as Organization);
+      this.saveSession(fullMember, org as Organization, grp);
 
       return {
         member: fullMember,
         organization: org as Organization,
-        group: (grp as OrganizationGroup) || { id: member.group_id },
+        group: grp,
         adminRecords: admins,
         mustChangePassword: member.force_password_change,
       };
     } catch (error) {
       console.error('Get current member error:', error);
-      this.clearSession();
-      return null;
+      if (isAuthRejection(error)) {
+        this.clearSession();
+        return null;
+      }
+      throw error;
     }
   },
 
@@ -476,24 +605,24 @@ export const multiTenantAuthService = {
     if (!res.ok || !json?.ok) throw new Error(json?.error || 'Could not switch organization.');
 
     const org = json.organization as Organization;
-    const grp = json.group as OrganizationGroup;
+    const grp = (json.group as OrganizationGroup | null) || null;
     const admins = (json.adminRecords || []) as MemberAdmin[];
     const fullMember: OrganizationMember = {
       ...(json.member as OrganizationMember),
       organization: org,
-      group: grp,
+      ...(grp ? { group: grp } : {}),
       admin_records: admins,
       admin_permissions: this.aggregatePermissions(admins),
     };
     delete (fullMember as unknown as Record<string, unknown>).password_hash;
 
     if (json.token) localStorage.setItem(SESSION_KEYS.JWT, json.token as string);
-    this.saveSession(fullMember, org);
+    this.saveSession(fullMember, org, grp);
 
     return {
       member: fullMember,
       organization: org,
-      group: grp || ({ id: fullMember.group_id } as OrganizationGroup),
+      group: grp,
       adminRecords: admins,
       mustChangePassword: false,
     };

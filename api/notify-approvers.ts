@@ -66,6 +66,9 @@ export default async function handler(req: any, res: any) {
     if (paymentError || !payment) {
       return res.status(403).json({ error: 'Payment not found or does not belong to member' });
     }
+    if (payment.status !== 'pending') {
+      return res.status(200).json({ ok: true, inserted: 0, skipped: 'payment_not_pending' });
+    }
 
     // Validate amount
     const numAmount = Number(amount || 0)
@@ -136,24 +139,39 @@ export default async function handler(req: any, res: any) {
 
     if (!approvers || approvers.length === 0) return res.status(200).json({ ok: true, inserted: 0 })
 
-    const reviewLink = orgSlug ? `/${orgSlug}/admin/review` : `/admin/review`
+    const reviewLink = orgSlug ? `/${encodeURIComponent(orgSlug)}/admin/review` : `/admin/review`
 
     // Insert in-app notifications (multi-tenant: member_id + organization_id)
-    const inserts = approvers.map((a: any) => ({
-      member_id: a.member_id,
-      organization_id: organizationId,
-      group_id: dueGroupId || null,
-      type: 'payment_pending',
-      title: `💰 New Payment - ${paymentTypeName}`,
-      message: `${memberName} (${memberId}) submitted ${formattedAmount} for "${paymentTypeName}". Tap to review.`,
-      link: reviewLink,
-      is_read: false,
-    }))
+    const notifiedApprovers: any[] = [];
+    for (const approver of approvers) {
+      const { error } = await supabaseAdmin.from('notifications').insert({
+        member_id: approver.member_id,
+        organization_id: organizationId,
+        group_id: dueGroupId || null,
+        type: 'payment_pending',
+        title: `💰 New Payment - ${paymentTypeName}`,
+        message: `${memberName} (${memberId}) submitted ${formattedAmount} for "${paymentTypeName}". Tap to review.`,
+        link: reviewLink,
+        related_type: 'payment',
+        related_id: paymentId,
+        is_read: false,
+      });
 
-    const { error } = await supabaseAdmin.from('notifications').insert(inserts)
-    if (error) {
-      console.error('❌ Notification insert error:', error);
-      // Non-critical, continue with other notifications
+      if (
+        error?.code === '23505' &&
+        `${error.message || ''} ${error.details || ''}`.includes('notifications_payment_event_once')
+      ) {
+        continue;
+      }
+      if (error) {
+        console.error('❌ Notification insert error:', error);
+        continue;
+      }
+      notifiedApprovers.push(approver);
+    }
+
+    if (notifiedApprovers.length === 0) {
+      return res.status(200).json({ ok: true, inserted: 0, emailsSent: 0, pushSent: 0 });
     }
     // (Push to approvers is sent below — this file already fans out via
     // web-push to each approver's push_subscription.)
@@ -162,7 +180,7 @@ export default async function handler(req: any, res: any) {
     const reviewUrl = `${appUrl.replace(/\/$/, '')}${reviewLink}`
     let emailsSent = 0
 
-    for (const approver of approvers) {
+    for (const approver of notifiedApprovers) {
       const adminEmail = (approver.organization_members as any)?.email
       const adminName = (approver.organization_members as any)?.full_name || 'Admin'
       
@@ -188,7 +206,7 @@ export default async function handler(req: any, res: any) {
     // Send push notifications to all admins who have subscribed
     let pushSent = 0;
     if (vapidPublicKey && vapidPrivateKey) {
-      for (const approver of approvers) {
+      for (const approver of notifiedApprovers) {
         try {
           // Get push subscription for this admin (user_id = organization_members.id)
           const { data: subscription } = await supabaseAdmin
@@ -204,7 +222,7 @@ export default async function handler(req: any, res: any) {
               icon: '/icon-512.png',
               badge: '/icon-192.png',
               url: reviewLink,
-              tag: 'new-payment',
+              tag: `new-payment:${paymentId}`,
             });
 
             await webpush.sendNotification(
@@ -226,7 +244,7 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    return res.status(200).json({ ok: true, inserted: inserts.length, emailsSent, pushSent })
+    return res.status(200).json({ ok: true, inserted: notifiedApprovers.length, emailsSent, pushSent })
   } catch {
     return res.status(500).json({ error: 'Failed to send notifications' })
   }

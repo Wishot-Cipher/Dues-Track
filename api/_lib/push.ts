@@ -57,12 +57,12 @@ export async function sendPushToUser(
     const body = JSON.stringify({
       title: payload.title,
       body: payload.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-72.png',
+      icon: '/icon-512.png',
+      badge: '/icon-192.png',
       url: payload.url || '/notifications',
       tag: payload.tag || 'general',
       timestamp: Date.now(),
-      data: payload.data || {},
+      data: { ...(payload.data || {}), url: payload.url || '/notifications' },
     });
 
     let sent = 0;

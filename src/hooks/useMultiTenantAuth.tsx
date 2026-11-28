@@ -6,6 +6,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { multiTenantAuthService } from '@/services/multiTenantAuthService';
+import { INVALID_MEMBER_SESSION_EVENT } from '@/utils/sessionEvents';
 import type {
   OrganizationMember,
   MemberAdmin,
@@ -23,18 +24,19 @@ interface MultiTenantAuthProviderProps {
 }
 
 export function MultiTenantAuthProvider({ children }: MultiTenantAuthProviderProps) {
-  const [user, setUser] = useState<OrganizationMember | null>(null);
-  const [organization, setOrganization] = useState<Organization | null>(null);
-  const [group, setGroup] = useState<OrganizationGroup | null>(null);
-  const [adminRecords, setAdminRecords] = useState<MemberAdmin[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [cachedSession] = useState(() => multiTenantAuthService.getCachedSession());
+  const [user, setUser] = useState<OrganizationMember | null>(cachedSession?.member ?? null);
+  const [organization, setOrganization] = useState<Organization | null>(cachedSession?.organization ?? null);
+  const [group, setGroup] = useState<OrganizationGroup | null>(cachedSession?.group ?? null);
+  const [adminRecords, setAdminRecords] = useState<MemberAdmin[]>(cachedSession?.adminRecords ?? []);
+  const [loading, setLoading] = useState(!cachedSession);
 
-  const clearState = () => {
+  const clearState = useCallback(() => {
     setUser(null);
     setOrganization(null);
     setGroup(null);
     setAdminRecords([]);
-  };
+  }, []);
 
   // Tracks whether we've ever successfully populated state from the
   // server. Once true, we *never* clear state from a transient failure —
@@ -78,7 +80,7 @@ export function MultiTenantAuthProvider({ children }: MultiTenantAuthProviderPro
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [clearState]);
 
   // ── Check stored session on mount ──
   useEffect(() => {
@@ -94,7 +96,16 @@ export function MultiTenantAuthProvider({ children }: MultiTenantAuthProviderPro
 
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, [checkSession]);
+  }, [checkSession, clearState]);
+
+  useEffect(() => {
+    const handleInvalidSession = () => {
+      clearState();
+      setLoading(false);
+    };
+    window.addEventListener(INVALID_MEMBER_SESSION_EVENT, handleInvalidSession);
+    return () => window.removeEventListener(INVALID_MEMBER_SESSION_EVENT, handleInvalidSession);
+  }, [clearState]);
 
   // ── Login ──
   // ── Login ──
@@ -147,7 +158,7 @@ export function MultiTenantAuthProvider({ children }: MultiTenantAuthProviderPro
     STALE_KEYS.forEach(key => {
       try { localStorage.removeItem(key); } catch { /* ignore */ }
     });
-  }, []);
+  }, [clearState]);
 
   // ── Change Password ──
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {

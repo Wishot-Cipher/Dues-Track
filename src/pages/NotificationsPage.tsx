@@ -25,6 +25,7 @@ import { supabase } from '@/config/supabase';
 import { getOrgScope } from '@/utils/orgScope';
 import { notificationService } from '@/services/notificationService';
 import { formatDate } from '@/utils/formatters';
+import { resolveNotificationPath } from '@/utils/notificationLinks';
 
 interface NotificationRow {
   id: string;
@@ -32,17 +33,10 @@ interface NotificationRow {
   title: string;
   message: string;
   link?: string | null;
+  related_type?: string | null;
+  related_id?: string | null;
   is_read: boolean;
   created_at: string;
-}
-
-// Normalize a stored link to the current routing scheme (mirrors the
-// fixes the bell dropdown applies to legacy DB-trigger links).
-function normalizeLink(link: string | null | undefined): string | null {
-  if (!link) return null;
-  let l = link;
-  l = l.replace(/^\/payments\/([0-9a-f-]+)$/i, '/payment/$1');
-  return l;
 }
 
 function iconFor(type: string) {
@@ -56,7 +50,7 @@ function iconFor(type: string) {
 
 export default function NotificationsPage() {
   const { user } = useAuth();
-  const { go } = useAppNav();
+  const { go, orgSlug } = useAppNav();
   const { theme } = useTheme();
   const t = getDashboardTokens(theme);
   const isLight = theme === 'light';
@@ -73,7 +67,7 @@ export default function NotificationsPage() {
       // like the dropdown) so nothing is hidden.
       let q = supabase
         .from('notifications')
-        .select('id, type, title, message, link, is_read, created_at')
+        .select('id, type, title, message, link, related_type, related_id, is_read, created_at')
         .eq('member_id', user.id)
         .order('created_at', { ascending: false })
         .limit(200);
@@ -131,7 +125,7 @@ export default function NotificationsPage() {
           <div className="space-y-2.5">
             {rows.map((n, i) => {
               const Icon = iconFor(n.type);
-              const clickable = Boolean(normalizeLink(n.link));
+              const clickable = Boolean(resolveNotificationPath(n, orgSlug));
               return (
                 <motion.button
                   key={n.id}

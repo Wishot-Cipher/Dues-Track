@@ -1,6 +1,6 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
-import { MultiTenantAuthProvider } from '@/hooks/useMultiTenantAuth';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { MultiTenantAuthProvider, useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
 import { AuthProvider } from '@/hooks/useAuth';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { SettingsProvider } from '@/contexts/SettingsContext';
@@ -12,6 +12,10 @@ import InstallPWA from '@/components/InstallPWA';
 import UpdateNotification from '@/components/UpdateNotification';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { useTheme } from '@/hooks/useTheme';
+import { clearAppStorage } from '@/utils/orgScope';
+import { readLocalMemberSession } from '@/utils/memberSession';
+import { getRoleDashboardPath } from '@/utils/roleNavigation';
+import { INVALID_MEMBER_SESSION_EVENT } from '@/utils/sessionEvents';
 
 // ── Eagerly imported pages ─────────────────────────────────────────
 // Member-facing routes (StudentDashboardPage, MyDues, profile, etc.)
@@ -89,6 +93,89 @@ const TicketCheckInPage = lazy(() => import('@/pages/admin/TicketCheckInPage'));
 const AuditPage = lazy(() => import('@/pages/admin/AuditPage'));
 const DeleteAccountConfirmPage = lazy(() => import('@/pages/student/DeleteAccountPage'));
 
+const HARMLESS_START_PARAMS = [
+  'source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
+  'utm_content', 'fbclid', 'gclid', 'ref',
+];
+
+function isPlainOpen(pathname: string, search: string, hash: string): boolean {
+  if (pathname !== '/' || hash) return false;
+  return [...new URLSearchParams(search).keys()].every((key) => HARMLESS_START_PARAMS.includes(key));
+}
+
+function SessionStartupRedirect({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { needsPasswordChange } = useMultiTenantAuth();
+  const [startup] = useState(readLocalMemberSession);
+  const startupHandled = useRef(false);
+  const [ready, setReady] = useState(
+    () => startup.status !== 'expired' && startup.status !== 'invalid',
+  );
+
+  useEffect(() => {
+    if (startupHandled.current) return;
+    startupHandled.current = true;
+
+    if (startup.status === 'expired' || startup.status === 'invalid') {
+      clearAppStorage();
+      if (startup.orgSlug && isPlainOpen(location.pathname, location.search, location.hash)) {
+        navigate(`/${encodeURIComponent(startup.orgSlug)}/login`, { replace: true });
+      }
+      setReady(true);
+    }
+    // This is a one-time decision based on the session present at app startup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A server-rejected token is cleared before routing so login cannot send the
+  // same stale session straight back to the protected page.
+  useEffect(() => {
+    const handleInvalidSession = (event: Event) => {
+      clearAppStorage();
+      const { orgSlug } = (event as CustomEvent<{ orgSlug?: string | null }>).detail || {};
+      if (!orgSlug) {
+        navigate('/', { replace: true });
+        return;
+      }
+
+      const loginPath = `/${encodeURIComponent(orgSlug)}/login`;
+      if (location.pathname === loginPath) return;
+
+      const from = location.pathname === '/'
+        ? undefined
+        : { pathname: location.pathname, search: location.search, hash: location.hash };
+      navigate(loginPath, { replace: true, state: from ? { from } : undefined });
+    };
+
+    window.addEventListener(INVALID_MEMBER_SESSION_EVENT, handleInvalidSession);
+    return () => window.removeEventListener(INVALID_MEMBER_SESSION_EVENT, handleInvalidSession);
+  }, [location.hash, location.pathname, location.search, navigate]);
+
+  if (!ready) {
+    return <LoadingSpinner fullScreen size="lg" />;
+  }
+
+  const liveSession = readLocalMemberSession();
+  if (startup.status === 'valid' && liveSession.status === 'valid' && liveSession.orgSlug) {
+    const ownLogin = location.pathname.replace(/\/+$/, '') ===
+      `/${encodeURIComponent(liveSession.orgSlug)}/login`;
+    if (isPlainOpen(location.pathname, location.search, location.hash) || ownLogin) {
+      const from = (location.state as {
+        from?: { pathname: string; search?: string; hash?: string };
+      } | null)?.from;
+      const destination = needsPasswordChange
+        ? `/${encodeURIComponent(liveSession.orgSlug)}/change-password`
+        : from?.pathname?.startsWith('/') && !from.pathname.startsWith('//')
+          ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+          : getRoleDashboardPath(liveSession.orgSlug, liveSession.role);
+      return <Navigate to={destination} replace />;
+    }
+  }
+
+  return <>{children}</>;
+}
+
 function App() {
   // Ensure html[data-theme] is applied on every route, not only theme-aware pages.
   useTheme();
@@ -99,22 +186,23 @@ function App() {
           <OrganizationProvider>
             <MultiTenantAuthProvider>
               <AuthProvider>
-                <OfflineIndicator />
-                <InstallPWA />
-                <UpdateNotification />
-                {/* Lazy-route fallback. fullScreen LoadingSpinner uses
-                position:fixed + inset:0 + bg:#0F0703 + z:9999 — it
-                covers the OrgLayout's top header and bottom tab bar
-                while the chunk downloads, which read as "my nav
-                disappeared." Replaced with a minimal centred
-                spinner that occupies only the content area; the
-                layout chrome (header + bottom tabs) stays visible. */}
-                <Suspense fallback={
-                  <div className="flex items-center justify-center py-24 min-h-[40vh]">
-                    <LoadingSpinner size="md" />
-                  </div>
-                }>
-                  <Routes>
+                <SessionStartupRedirect>
+                  <OfflineIndicator />
+                  <InstallPWA />
+                  <UpdateNotification />
+                  {/* Lazy-route fallback. fullScreen LoadingSpinner uses
+                  position:fixed + inset:0 + bg:#0F0703 + z:9999 — it
+                  covers the OrgLayout's top header and bottom tab bar
+                  while the chunk downloads, which read as "my nav
+                  disappeared." Replaced with a minimal centred
+                  spinner that occupies only the content area; the
+                  layout chrome (header + bottom tabs) stays visible. */}
+                  <Suspense fallback={
+                    <div className="flex items-center justify-center py-24 min-h-[40vh]">
+                      <LoadingSpinner size="md" />
+                    </div>
+                  }>
+                    <Routes>
                     {/* ============================================ */}
                     {/* PUBLIC ROUTES                                */}
                     {/* ============================================ */}
@@ -255,8 +343,9 @@ function App() {
 
                     {/* Catch-all */}
                     <Route path="*" element={<NotFoundPage />} />
-                  </Routes>
-                </Suspense>
+                    </Routes>
+                  </Suspense>
+                </SessionStartupRedirect>
               </AuthProvider>
             </MultiTenantAuthProvider>
           </OrganizationProvider>

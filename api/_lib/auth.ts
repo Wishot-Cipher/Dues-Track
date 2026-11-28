@@ -212,7 +212,7 @@ export function setCorsHeaders(req: any, res: any): boolean {
   const allowed = ALLOWED_ORIGINS.some(o => origin.startsWith(o)) ? origin : ''
   if (allowed) res.setHeader('Access-Control-Allow-Origin', allowed)
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   res.setHeader('Vary', 'Origin')
   return !!allowed
 }

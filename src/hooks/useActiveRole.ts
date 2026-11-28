@@ -8,6 +8,7 @@ export interface ActiveRole {
   kind: ActiveRoleKind;
   adminId?: string;
   groupId?: string | null;
+  groupKind?: string | null;
   scopeLevel?: ActiveScopeLevel;
   label?: string;
   orgId?: string;

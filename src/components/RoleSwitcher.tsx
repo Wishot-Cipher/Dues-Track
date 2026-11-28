@@ -22,6 +22,7 @@ import { useActiveRole } from '@/hooks/useActiveRole';
 import { useUserRoles } from '@/hooks/useUserRoles';
 import type { RoleTab } from '@/hooks/useUserRoles';
 import { useThemeTokens } from '@/hooks/useThemeTokens';
+import { getExecDashboardPath } from '@/utils/roleNavigation';
 
 function isSelectableRole(role: RoleTab): role is RoleTab & { kind: 'student' | 'exec' } {
   return role.kind !== 'pending';
@@ -43,32 +44,6 @@ function toActiveRole(
     orgId,
     memberId,
   };
-}
-
-/**
- * Where an exec role should land its holder after they pick it from
- * the switcher.
- *
- *   scope='unit' + faculty-shaped group → /admin/faculty
- *   scope='unit' + anything else        → /admin/dept
- *   scope='org' or scope='group'        → /admin/dashboard
- *
- * "Faculty-shaped" means kind='faculty'/'college' OR the group has no
- * parent (i.e. it's at the top of the hierarchy). We don't rely on
- * `kind` alone because real data sometimes has it blank or
- * non-standard. AdminDashboardPage carries an identical fallback
- * redirect, so even if this returns /admin/dashboard the user still
- * arrives at the right exec dashboard.
- */
-function landingPathForExec(role: RoleTab): string {
-  if (role.scopeLevel !== 'unit') return '/admin/dashboard';
-  const kind = (role.groupKind || '').toLowerCase();
-  if (kind === 'faculty' || kind === 'college') return '/admin/faculty';
-  // scope=unit with a group → dept dashboard by default. The page
-  // resolver inside DepartmentExecDashboardPage handles the
-  // "is this really a dept?" check.
-  if (role.groupId) return '/admin/dept';
-  return '/admin/dashboard';
 }
 
 export default function RoleSwitcher() {
@@ -202,7 +177,7 @@ export default function RoleSwitcher() {
                         go('/dashboard');
                       } else {
                         // Pick the right exec dashboard for this scope/kind.
-                        go(landingPathForExec(role));
+                        go(getExecDashboardPath(role));
                       }
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition-all disabled:cursor-not-allowed"

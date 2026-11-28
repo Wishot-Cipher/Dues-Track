@@ -301,6 +301,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     //    Best-effort — never fail the grant on a notification hiccup. ──
     const ticketTitle = '🎟️ You got a free ticket!';
     const ticketBody = `You've been given a free "${tier.name}" ticket to ${pt.title}. Open your Tickets to see the QR for check-in.`;
+    const { data: organization } = await supabase
+      .from('organizations')
+      .select('slug')
+      .eq('id', orgId)
+      .maybeSingle();
+    const ticketUrl = organization?.slug
+      ? `/${encodeURIComponent(organization.slug)}/tickets`
+      : '/tickets';
     await supabase.from('notifications').insert({
       organization_id: orgId,
       member_id: recipient.id,
@@ -313,7 +321,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       related_id: issueRes.ticket_id ?? null,
     }).then(undefined, () => {});
     // Reach the recipient's phone even if the app is closed.
-    await sendPushToUser(supabase, recipient.id, { title: ticketTitle, body: ticketBody, url: '/tickets', tag: 'free_ticket' });
+    await sendPushToUser(supabase, recipient.id, { title: ticketTitle, body: ticketBody, url: ticketUrl, tag: `free_ticket:${issueRes.ticket_id ?? payment.id}` });
 
     return res.status(200).json({
       ok: true,

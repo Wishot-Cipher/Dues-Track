@@ -1,5 +1,7 @@
 # Payvexo — Development Progress Report
 
+> For the current working-tree changes and the pre-deployment checklist, see [the implementation change record](./docs/IMPLEMENTATION_CHANGE_RECORD.md). This document below remains the historical progress report.
+
 > **Date**: March 4, 2026  
 > **Platform**: Multi-tenant financial management system  
 > **Stack**: React + TypeScript + Vite + Supabase + Vercel API Routes

@@ -214,15 +214,16 @@ async function handleSendPush(supabase: any, member: any, req: any, res: any) {
     return res.status(200).json({ ok: true, message: 'No subscription found', sent: 0 });
   }
 
+  const pushUrl = url || data?.url || '/';
   const payload = JSON.stringify({
     title,
     body,
-    icon:  '/icons/icon-192.png',
-    badge: '/icons/icon-72.png',
-    url:   url || '/',
+    icon:  '/icon-512.png',
+    badge: '/icon-192.png',
+    url:   pushUrl,
     tag:   tag || 'default',
     timestamp: Date.now(),
-    data:  data || {},
+    data:  { ...(data || {}), url: pushUrl },
   });
 
   try {

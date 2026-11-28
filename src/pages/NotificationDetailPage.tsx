@@ -25,6 +25,7 @@ import { supabase } from '@/config/supabase';
 import { getOrgScope } from '@/utils/orgScope';
 import { notificationService } from '@/services/notificationService';
 import { formatDate } from '@/utils/formatters';
+import { resolveNotificationPath } from '@/utils/notificationLinks';
 
 interface NotificationRow {
   id: string;
@@ -36,11 +37,6 @@ interface NotificationRow {
   created_at: string;
   related_type?: string | null;
   related_id?: string | null;
-}
-
-function normalizeLink(link: string | null | undefined): string | null {
-  if (!link) return null;
-  return link.replace(/^\/payments\/([0-9a-f-]+)$/i, '/payment/$1');
 }
 
 function iconFor(type: string) {
@@ -70,7 +66,7 @@ function claimContext(type: string, groupName: string | null): string | null {
 }
 
 export default function NotificationDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id, orgSlug } = useParams<{ id: string; orgSlug: string }>();
   const { go } = useAppNav();
   const { theme } = useTheme();
   const t = getDashboardTokens(theme);
@@ -126,7 +122,7 @@ export default function NotificationDetailPage() {
 
   useEffect(() => { void fetchOne(); }, [fetchOne]);
 
-  const actionLink = normalizeLink(row?.link);
+  const actionLink = row ? resolveNotificationPath(row, orgSlug) : null;
   const Icon = iconFor(row?.type ?? '');
 
   return (

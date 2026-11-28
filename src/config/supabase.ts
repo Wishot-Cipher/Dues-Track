@@ -1,4 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
+import { clearAppStorage } from '@/utils/orgScope'
+import { decodeJwtPayload } from '@/utils/memberSession'
+import { INVALID_MEMBER_SESSION_EVENT } from '@/utils/sessionEvents'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -16,21 +19,42 @@ export function getStoredAccessToken(): string | null {
   try {
     const token = localStorage.getItem(JWT_STORAGE_KEY)
     if (!token) return null
-    const parts = token.split('.')
-    if (parts.length !== 3) return null
-    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
-    // Treat an expired token as no session so requests fall back to anon
-    if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) return null
+    const payload = decodeJwtPayload(token)
+    if (!payload || typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now()) return null
     return token
   } catch {
     return null
   }
 }
 
+const sessionAwareFetch: typeof fetch = async (input, init) => {
+  const request = input instanceof Request ? input : null
+  const headers = new Headers(init?.headers ?? request?.headers)
+  const authorization = headers.get('authorization') || ''
+  const requestToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]
+  const response = await fetch(input, init)
+
+  if (
+    response.status === 401 &&
+    requestToken &&
+    typeof window !== 'undefined' &&
+    localStorage.getItem(JWT_STORAGE_KEY) === requestToken
+  ) {
+    const orgSlug = localStorage.getItem('pvx_org_slug')
+    clearAppStorage()
+    window.dispatchEvent(
+      new CustomEvent(INVALID_MEMBER_SESSION_EVENT, { detail: { orgSlug } }),
+    )
+  }
+
+  return response
+}
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   // When accessToken is provided, supabase-js uses it for every request and
   // disables its own GoTrue session management (we run custom auth instead).
   accessToken: async () => getStoredAccessToken(),
+  global: { fetch: sessionAwareFetch },
   realtime: {
     params: {
       eventsPerSecond: 10,
