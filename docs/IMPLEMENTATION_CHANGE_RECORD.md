@@ -526,3 +526,13 @@ The component accepts a role-specific due-creation path and secondary actions. S
 **Validation performed:** The production build passed and generated a PWA manifest with the new P-logo entries; the static manifest parsed successfully, the four PNG icon assets were verified at their declared dimensions, and `git diff --check` passed. Focused ESLint completed with no errors and six hook-dependency warnings in the dashboard/layout/due-form files.
 
 **Still unverified:** The PDF/print output has not been visually checked in a browser, deployed image URLs have not been tested against production, and no physical device was used to verify when an already-installed app refreshes its icon.
+
+## 14. November 30: manual payment screen polish
+
+- Removed the full deadline countdown from the top of the manual payment screen and replaced its compact duplicate with a quiet, static due-date label.
+- Reworked the payment summary into a calmer, responsive card that foregrounds the payment title, category, remaining balance, and due date.
+- Simplified manual payment method selection into compact, theme-aware choices with a clear description for bank transfer, cash, and POS. Selecting a method now takes the student directly to its payment flow, without a separate Continue button or expanded instruction panel.
+- Refined the bank/POS submission wizard with a responsive progress indicator, clearer step-specific guidance, a grouped account-details card with a prominent amount to send, accessible full/partial amount choices, improved proof guidance, and a complete review summary including optional notes.
+- Kept receipt removal and the wizard's selected-file state in sync so a removed file cannot be presented as attached.
+- Replaced the ambiguous final submit wording with an explicit notice that manual proof is submitted for admin review; retained the existing hold-to-confirm behavior and payment submission logic.
+- Payment submission and approval behavior are unchanged.

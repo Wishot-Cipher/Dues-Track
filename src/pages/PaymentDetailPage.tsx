@@ -8,10 +8,9 @@ import {
   ArrowLeft,
   AlertCircle,
   CheckCircle,
+  CalendarDays,
   Info,
-  Sparkles,
   TrendingUp,
-  Banknote,
   RefreshCw,
 } from "lucide-react";
 import { supabase, STORAGE_BUCKETS } from "@/config/supabase";
@@ -34,7 +33,6 @@ import { compressImage, validateFile } from '@/utils/compressImage';
 import { getOrgScope } from "@/utils/orgScope";
 
 // ── NEW IMPORTS ───────────────────────────────────────────────────────────────
-import DeadlineCountdown from "@/components/student/DeadlineCountdown";
 import PaymentTimeline from "@/components/student/PaymentTimeline";
 import { LateFeeWaiverRequest } from "@/components/student/PaymentSocialFeatures";
 import { OfflineBanner, useOfflineQueue } from "@/components/student/OfflinePaymentQueue";
@@ -409,81 +407,92 @@ export default function PaymentDetailPage() {
             </button>
           </motion.div>
 
-          {/* ── Deadline Countdown ── */}
-          {paymentType.deadline && !isFullyPaid && (
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-              <DeadlineCountdown deadline={paymentType.deadline} />
-            </motion.div>
-          )}
-
           {/* ── Payment Type Info ── */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
             <div
-              className="rounded-2xl overflow-hidden"
+              className="overflow-hidden rounded-3xl"
               style={{
-                background: 'linear-gradient(135deg, rgba(255, 107, 53, 0.08) 0%, rgba(255, 107, 53, 0.02) 100%)',
-                border: `1px solid ${t.primary}20`,
+                background: t.card,
+                border: `1px solid ${t.cardBorder}`,
+                boxShadow: `0 8px 24px ${t.primary}0A`,
               }}
             >
-              <div
-                className="p-5 sm:p-6"
-                style={{
-                  background: `linear-gradient(135deg, ${t.primary}15 0%, transparent 100%)`,
-                  borderBottom: `1px solid ${t.primary}15`,
-                }}
-              >
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 w-full">
+              <div className="h-1" style={{ background: t.gradOrange }} />
+              <div className="p-4 sm:p-6">
+                <div className="flex items-start gap-3 sm:gap-5">
                   <motion.div
-                    className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-4xl shrink-0 relative"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-2xl sm:h-14 sm:w-14 sm:rounded-2xl sm:text-3xl"
                     style={{
-                      background: `linear-gradient(135deg, ${paymentType.color}30 0%, ${paymentType.color}10 100%)`,
-                      border: `1px solid ${paymentType.color}40`,
-                      boxShadow: `0 8px 32px ${paymentType.color}20`,
+                      background: `${paymentType.color}14`,
+                      border: `1px solid ${paymentType.color}30`,
                     }}
-                    whileHover={{ scale: 1.05, rotate: 5 }}
+                    whileHover={{ scale: 1.04 }}
                   >
                     {paymentType.icon}
-                    <div
-                      className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center"
-                      style={{ background: t.gradOrange }}
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-white" />
-                    </div>
                   </motion.div>
 
-                  <div className="flex-1 text-center sm:text-left">
-                    <div className="flex items-center justify-center sm:justify-start gap-2 mb-2 flex-wrap">
-                      <h1 className="text-xl sm:text-3xl font-bold" style={{ color: t.text }}>{paymentType.title}</h1>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: t.primary }}>
+                        {paymentType.category || 'Payment due'}
+                      </p>
                       {paymentType.allow_partial && (
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                          style={{ background: `${t.mint}20`, color: t.mint }}
+                          className="rounded-full px-2 py-0.5 text-[9px] font-semibold sm:py-1 sm:text-[10px]"
+                          style={{ background: `${t.mint}14`, color: t.mint, border: `1px solid ${t.mint}30` }}
                         >
-                          PARTIAL OK
+                          Partial payments
                         </span>
                       )}
                     </div>
-                    <p className="text-sm sm:text-base mb-4" style={{ color: t.textSec }}>
+                    <h1 className="mt-1 break-words text-lg font-bold leading-tight tracking-tight sm:text-2xl" style={{ color: t.text }}>
+                      {paymentType.title}
+                    </h1>
+                    <p className="mt-1.5 max-w-2xl text-xs leading-5 sm:mt-2 sm:text-sm sm:leading-6" style={{ color: t.textSec }}>
                       {paymentType.description}
                     </p>
+                  </div>
+                </div>
 
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
-                      <div
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl"
-                        style={{ background: `${t.primary}15`, border: `1px solid ${t.primary}30` }}
-                      >
-                        <Banknote className="w-4 h-4" style={{ color: t.primary }} />
-                        <span className="text-lg sm:text-xl font-bold" style={{ color: t.primary }}>
-                          <PrivacyMask>{formatCurrency(paymentOption === 'full' ? currentUserOutstanding : amount)}</PrivacyMask>
-                        </span>
-                      </div>
-
-                      {/* ── Compact deadline chip ── */}
-                      {paymentType.deadline && (
-                        <DeadlineCountdown deadline={paymentType.deadline} compact />
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div
+                    className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 sm:block sm:min-w-[190px] sm:rounded-2xl sm:p-4"
+                    style={{ background: t.primarySoft, border: `1px solid ${t.primaryRing}` }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.1em] sm:text-[10px] sm:tracking-[0.12em]" style={{ color: t.textSec }}>
+                        {totalPaid > 0 ? 'Remaining balance' : 'Amount due'}
+                      </p>
+                      {totalPaid > 0 && (
+                        <p className="mt-0.5 text-[10px] sm:mt-1 sm:text-[11px]" style={{ color: t.textSec }}>
+                          {formatCurrency(totalPaid)} already approved
+                        </p>
                       )}
                     </div>
+                    <p className="shrink-0 text-lg font-bold tracking-tight sm:mt-1 sm:text-2xl" style={{ color: t.primary }}>
+                      <PrivacyMask>
+                        {formatCurrency(paymentOption === 'full' ? currentUserOutstanding : amount)}
+                      </PrivacyMask>
+                    </p>
                   </div>
+
+                  {paymentType.deadline && (
+                    <div
+                      className="inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium"
+                      style={{
+                        background: isLight ? '#F7F3EF' : 'rgba(255,255,255,0.04)',
+                        border: `1px solid ${t.cardBorder}`,
+                        color: t.textSec,
+                      }}
+                    >
+                      <CalendarDays className="h-3.5 w-3.5 shrink-0" style={{ color: t.textTer }} />
+                      Due {new Date(paymentType.deadline).toLocaleDateString('en-NG', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

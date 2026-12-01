@@ -1,20 +1,9 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { ArrowRight, Building2, CheckCircle2, CreditCard, Users, Wallet } from 'lucide-react';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
-import {
-  Building2,
-  Smartphone,
-  Wallet,
-  CreditCard,
-  QrCode,
-  Upload,
-  CheckCircle,
-  Users,
-  Sparkles,
-  ArrowRight
-} from 'lucide-react';
 
 export type PaymentMethod = 'bank_transfer' | 'cash' | 'pos';
+type MethodColor = 'primary' | 'mint' | 'amber';
 
 interface PaymentMethodSelectorProps {
   selectedMethod: PaymentMethod | null;
@@ -23,393 +12,143 @@ interface PaymentMethodSelectorProps {
   showPayForOthers?: boolean;
 }
 
-function PaymentMethodSelector({
+const methods = [
+  {
+    id: 'bank_transfer' as const,
+    name: 'Bank transfer',
+    description: 'Transfer the amount, then submit your reference and receipt for review.',
+    icon: Building2,
+    colorToken: 'primary' as const,
+  },
+  {
+    id: 'cash' as const,
+    name: 'Cash',
+    description: 'Generate a payment QR code and show it to your treasurer.',
+    icon: Wallet,
+    colorToken: 'mint' as const,
+  },
+  {
+    id: 'pos' as const,
+    name: 'POS',
+    description: 'Pay at a POS terminal, then submit the receipt for review.',
+    icon: CreditCard,
+    colorToken: 'amber' as const,
+  },
+];
+
+export default function PaymentMethodSelector({
   selectedMethod,
   onMethodSelect,
   onPayForOthers,
-  showPayForOthers = true
+  showPayForOthers = true,
 }: PaymentMethodSelectorProps) {
   const { theme } = useTheme();
   const t = getDashboardTokens(theme);
   const isLight = theme === 'light';
+  const cardBackground = isLight ? '#FBF7F3' : 'rgba(255,255,255,0.03)';
+  const mutedBackground = isLight ? '#F7F3EF' : 'rgba(255,255,255,0.04)';
 
-  const [hoveredMethod, setHoveredMethod] = useState<PaymentMethod | null>(null);
-
-  // Subtle surface for the unselected card — theme-aware so it isn't a
-  // near-invisible white wash on the light background.
-  const restBg = isLight ? '#FBF7F3' : 'rgba(255, 255, 255, 0.03)';
-  const hairline = t.cardBorder;
-
-  const paymentMethods = [
-    {
-      id: 'bank_transfer' as PaymentMethod,
-      name: 'Bank Transfer',
-      description: 'Transfer to class account and upload proof',
-      icon: Building2,
-      badge: 'Most Popular',
-      badgeColor: t.primary,
-      process: [
-        'Transfer to provided account',
-        'Upload payment receipt',
-        'Wait for admin verification',
-        'Get confirmation notification'
-      ],
-      color: t.primary,
-      gradient: t.gradOrange
-    },
-    {
-      id: 'cash' as PaymentMethod,
-      name: 'Cash Payment',
-      description: 'Pay cash and get instant QR confirmation',
-      icon: Wallet,
-      badge: 'Instant',
-      badgeColor: t.mint,
-      process: [
-        'Generate payment QR code',
-        'Show code to class treasurer',
-        'Make cash payment',
-        'Get instant confirmation'
-      ],
-      color: t.mint,
-      gradient: t.gradGreen
-    },
-    {
-      id: 'pos' as PaymentMethod,
-      name: 'POS Payment',
-      description: 'Pay via POS and upload receipt',
-      icon: CreditCard,
-      badge: 'Secure',
-      badgeColor: t.amber,
-      process: [
-        'Make payment via POS',
-        'Upload POS receipt',
-        'Wait for admin verification',
-        'Get confirmation notification'
-      ],
-      color: t.amber,
-      gradient: `linear-gradient(135deg, ${t.amber}, #FBBF24)`
-    }
-  ];
+  const colorFor = (token: MethodColor) => {
+    if (token === 'mint') return t.mint;
+    if (token === 'amber') return t.amber;
+    return t.primary;
+  };
 
   return (
-    <div className="space-y-6 w-full overflow-hidden px-4 sm:px-0" style={{ color: t.text }}>
-      {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="text-center"
-      >
-        <div className="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full mb-4" style={{ background: t.primarySoft, border: `1px solid ${t.primaryRing}` }}>
-          <Sparkles className="w-4 h-4" style={{ color: t.primary }} />
-          <span className="text-xs font-semibold" style={{ color: t.primary }}>STEP 1 OF 2</span>
-        </div>
-        <h2 className="text-2xl sm:text-3xl font-bold mb-2" style={{ color: t.text }}>
-          Choose Payment Method
-        </h2>
-        <p style={{ color: t.textSec }}>
-          Select your preferred way to complete this payment
+    <div className="space-y-5 w-full" style={{ color: t.text }}>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: t.primary }}>
+          Payment options
         </p>
-      </motion.div>
+        <h2 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight" style={{ color: t.text }}>
+          Choose how you’ll pay
+        </h2>
+        <p className="mt-1 text-sm" style={{ color: t.textSec }}>
+          Choose a method to continue. Bank transfers and POS payments require a receipt; cash is confirmed by your treasurer.
+        </p>
+      </div>
 
-      {/* Payment Methods Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {paymentMethods.map((method, index) => {
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3" role="group" aria-label="Payment methods">
+        {methods.map((method, index) => {
           const Icon = method.icon;
+          const color = colorFor(method.colorToken);
           const isSelected = selectedMethod === method.id;
-          const isHovered = hoveredMethod === method.id;
 
           return (
-            <motion.div
+            <motion.button
               key={method.id}
-              initial={{ opacity: 0, y: 20 }}
+              type="button"
+              onClick={() => onMethodSelect(method.id)}
+              aria-pressed={isSelected}
+              aria-label={`Choose ${method.name} and continue`}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-              onMouseEnter={() => setHoveredMethod(method.id)}
-              onMouseLeave={() => setHoveredMethod(null)}
+              transition={{ delay: index * 0.06 }}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.99 }}
+              className="group relative w-full rounded-2xl p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              style={{
+                background: isSelected ? `${color}0D` : cardBackground,
+                border: `1px solid ${isSelected ? `${color}70` : t.cardBorder}`,
+                boxShadow: isSelected ? `0 8px 24px ${color}14` : 'none',
+              }}
             >
-              <button
-                onClick={() => onMethodSelect(method.id)}
-                className="w-full text-left relative group"
-              >
-                <div
-                  className="relative overflow-hidden rounded-2xl p-5 h-full transition-all duration-300"
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
                   style={{
-                    background: isSelected
-                      ? `linear-gradient(135deg, ${method.color}15 0%, ${method.color}05 100%)`
-                      : restBg,
-                    border: isSelected
-                      ? `2px solid ${method.color}60`
-                      : `1px solid ${hairline}`,
-                    boxShadow: isSelected
-                      ? `0 8px 32px ${method.color}20`
-                      : 'none',
-                    transform: isHovered && !isSelected ? 'translateY(-2px)' : 'none',
+                    color,
+                    background: `${color}15`,
+                    border: `1px solid ${color}30`,
                   }}
                 >
-                  {/* Badge */}
-                  <div
-                    className="absolute top-3 right-3 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide"
-                    style={{
-                      background: `${method.badgeColor}20`,
-                      color: method.badgeColor,
-                      border: `1px solid ${method.badgeColor}30`
-                    }}
-                  >
-                    {method.badge}
-                  </div>
-
-                  {/* Selection Indicator */}
-                  {isSelected && (
-                    <motion.div
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className="absolute -top-1 -left-1 z-10"
-                    >
-                      <div
-                        className="w-8 h-8 rounded-full flex items-center justify-center shadow-lg"
-                        style={{
-                          background: method.gradient,
-                          boxShadow: `0 4px 15px ${method.color}50`
-                        }}
-                      >
-                        <CheckCircle className="w-5 h-5 text-white" />
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {/* Glow Effect on Hover/Select */}
-                  <AnimatePresence>
-                    {(isSelected || isHovered) && (
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="absolute inset-0 pointer-events-none"
-                        style={{
-                          background: `radial-gradient(ellipse at top, ${method.color}15 0%, transparent 70%)`,
-                        }}
-                      />
-                    )}
-                  </AnimatePresence>
-
-                  <div className="relative z-10 space-y-4">
-                    {/* Icon & Title */}
-                    <div className="flex items-start gap-4">
-                      <motion.div
-                        className="w-14 h-14 rounded-xl flex items-center justify-center shrink-0 relative overflow-hidden"
-                        style={{
-                          background: `linear-gradient(135deg, ${method.color}25 0%, ${method.color}10 100%)`,
-                          border: `1px solid ${method.color}30`
-                        }}
-                        whileHover={{ scale: 1.05, rotate: 3 }}
-                      >
-                        <Icon className="w-7 h-7" style={{ color: method.color }} />
-                        {/* Shine effect */}
-                        <div
-                          className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                          style={{
-                            background: 'linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 50%)'
-                          }}
-                        />
-                      </motion.div>
-                      <div className="flex-1 pt-1">
-                        <h3 className="text-lg font-bold mb-1" style={{ color: t.text }}>
-                          {method.name}
-                        </h3>
-                        <p className="text-xs leading-relaxed" style={{ color: t.textSec }}>
-                          {method.description}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Process Steps */}
-                    <div className="space-y-2 pt-2 border-t" style={{ borderColor: hairline }}>
-                      {method.process.map((step, i) => (
-                        <motion.div
-                          key={i}
-                          className="flex items-center gap-2.5"
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: index * 0.1 + i * 0.05 }}
-                        >
-                          <span
-                            className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold"
-                            style={{
-                              background: `${method.color}15`,
-                              color: method.color,
-                              border: `1px solid ${method.color}30`
-                            }}
-                          >
-                            {i + 1}
-                          </span>
-                          <span className="text-xs" style={{ color: t.textSec }}>
-                            {step}
-                          </span>
-                        </motion.div>
-                      ))}
-                    </div>
-
-                    {/* Method Indicator */}
-                    <div
-                      className="flex items-center gap-2 pt-3 mt-2 border-t"
-                      style={{ borderColor: hairline }}
-                    >
-                      {method.id === 'bank_transfer' && (
-                        <Upload className="w-4 h-4" style={{ color: method.color }} />
-                      )}
-                      {method.id === 'cash' && (
-                        <QrCode className="w-4 h-4" style={{ color: method.color }} />
-                      )}
-                      {method.id === 'pos' && (
-                        <Smartphone className="w-4 h-4" style={{ color: method.color }} />
-                      )}
-                      <span className="text-xs font-semibold" style={{ color: method.color }}>
-                        {method.id === 'bank_transfer' && 'Upload Required'}
-                        {method.id === 'cash' && 'Instant Verification'}
-                        {method.id === 'pos' && 'Receipt Required'}
-                      </span>
-                      {isSelected && (
-                        <motion.div
-                          className="ml-auto"
-                          animate={{ x: [0, 3, 0] }}
-                          transition={{ repeat: Infinity, duration: 1.2 }}
-                        >
-                          <ArrowRight className="w-4 h-4" style={{ color: method.color }} />
-                        </motion.div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </button>
-            </motion.div>
+                  <Icon className="h-5 w-5" strokeWidth={2.2} />
+                </span>
+                <span className="min-w-0 flex-1 text-base font-bold" style={{ color: t.text }}>
+                  {method.name}
+                </span>
+                {isSelected
+                  ? <CheckCircle2 className="h-5 w-5 shrink-0" style={{ color }} />
+                  : <ArrowRight className="h-4 w-4 shrink-0" style={{ color: t.textTer }} />}
+              </div>
+              <span className="mt-3 block min-h-10 text-xs leading-5" style={{ color: t.textSec }}>
+                {method.description}
+              </span>
+              <span
+                className="mt-2 block text-[11px] font-semibold"
+                style={{ color: isSelected ? color : t.textTer }}
+              >
+                {isSelected ? 'Continue with this method' : 'Tap to continue'}
+              </span>
+            </motion.button>
           );
         })}
       </div>
 
-      {/* Pay for Others Option */}
       {showPayForOthers && onPayForOthers && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+        <button
+          type="button"
+          onClick={onPayForOthers}
+          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:brightness-[0.98]"
+          style={{ background: mutedBackground, border: `1px solid ${t.cardBorder}` }}
         >
-          <button
-            onClick={onPayForOthers}
-            className="w-full group"
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+            style={{ background: `${t.primary}12`, color: t.primary }}
           >
-            <div
-              className="relative overflow-hidden rounded-2xl p-5 transition-all duration-300 md:hover:scale-[1.01]"
-              style={{
-                background: t.primarySoft,
-                border: `1px solid ${t.primaryRing}`,
-              }}
-            >
-              {/* Animated gradient background */}
-              <motion.div
-                className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                style={{
-                  background: `linear-gradient(135deg, ${t.primary}10 0%, transparent 60%)`,
-                }}
-              />
-
-              <div className="relative z-10 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <motion.div
-                    className="w-14 h-14 rounded-xl flex items-center justify-center relative"
-                    style={{
-                      background: `linear-gradient(135deg, ${t.primary}25 0%, ${t.primary}10 100%)`,
-                      border: `1px solid ${t.primary}30`
-                    }}
-                    whileHover={{ scale: 1.05, rotate: -3 }}
-                  >
-                    <Users className="w-7 h-7" style={{ color: t.primary }} />
-                    <motion.div
-                      className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center"
-                      style={{ background: t.gradOrange }}
-                      animate={{ scale: [1, 1.15, 1] }}
-                      transition={{ repeat: Infinity, duration: 2 }}
-                    >
-                      <Sparkles className="w-3 h-3 text-white" />
-                    </motion.div>
-                  </motion.div>
-                  <div className="text-left">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="text-lg font-bold" style={{ color: t.text }}>
-                        Pay for Fellow Students
-                      </h3>
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase"
-                        style={{ background: `${t.mint}20`, color: t.mint }}
-                      >
-                        Helpful
-                      </span>
-                    </div>
-                    <p className="text-sm" style={{ color: t.textSec }}>
-                      Make payment for multiple students at once with one transaction
-                    </p>
-                  </div>
-                </div>
-                <motion.div
-                  className="w-10 h-10 rounded-full flex items-center justify-center"
-                  style={{ background: `${t.primary}15` }}
-                  animate={{ x: [0, 5, 0] }}
-                  transition={{ repeat: Infinity, duration: 1.5 }}
-                >
-                  <ArrowRight className="w-5 h-5" style={{ color: t.primary }} />
-                </motion.div>
-              </div>
-            </div>
-          </button>
-        </motion.div>
+            <Users className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold" style={{ color: t.text }}>
+              Paying for fellow students?
+            </span>
+            <span className="block text-xs mt-0.5" style={{ color: t.textSec }}>
+              Add them before choosing a payment method.
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0" style={{ color: t.textTer }} />
+        </button>
       )}
-
-      {/* Selected Method Summary */}
-      <AnimatePresence>
-        {selectedMethod && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-          >
-            <div
-              className="rounded-2xl p-5 flex items-center gap-4"
-              style={{
-                background: `linear-gradient(135deg, ${t.mint}10 0%, ${t.mint}05 100%)`,
-                border: `1px solid ${t.mint}30`
-              }}
-            >
-              <motion.div
-                className="w-12 h-12 rounded-full flex items-center justify-center"
-                style={{
-                  background: t.gradOrange,
-                  boxShadow: `0 4px 20px ${t.primary}40`
-                }}
-                initial={{ scale: 0, rotate: -180 }}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{ type: 'spring', damping: 15 }}
-              >
-                <CheckCircle className="w-6 h-6 text-white" />
-              </motion.div>
-              <div className="flex-1">
-                <p className="text-xs font-medium mb-0.5" style={{ color: t.textSec }}>
-                  Selected Payment Method
-                </p>
-                <p className="text-lg font-bold" style={{ color: t.text }}>
-                  {paymentMethods.find(m => m.id === selectedMethod)?.name}
-                </p>
-              </div>
-              <motion.div
-                animate={{ x: [0, 5, 0] }}
-                transition={{ repeat: Infinity, duration: 1.2 }}
-              >
-                <ArrowRight className="w-5 h-5" style={{ color: t.mint }} />
-              </motion.div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
-
-export default PaymentMethodSelector;

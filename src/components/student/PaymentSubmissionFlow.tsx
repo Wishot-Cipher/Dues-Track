@@ -89,6 +89,7 @@ export default function PaymentSubmissionFlow({
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [notes, setNotes] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
   const [validationError, setValidationError] = useState('');
 
   const isTransfer = paymentMethod === 'bank_transfer';
@@ -108,22 +109,27 @@ export default function PaymentSubmissionFlow({
 
   const steps = isTransfer
     ? [
-        { id: 1, title: 'Bank Details', icon: Building2 },
+        { id: 1, title: 'Account', icon: Building2 },
         { id: 2, title: 'Amount', icon: Banknote },
-        { id: 3, title: 'Upload Proof', icon: Upload },
-        { id: 4, title: 'Confirm', icon: CheckCircle },
+        { id: 3, title: 'Proof', icon: Upload },
+        { id: 4, title: 'Review', icon: CheckCircle },
       ]
     : [
-        { id: 1, title: 'POS Info', icon: CreditCard },
+        { id: 1, title: 'POS', icon: CreditCard },
         { id: 2, title: 'Amount', icon: Banknote },
-        { id: 3, title: 'Upload Receipt', icon: Receipt },
-        { id: 4, title: 'Confirm', icon: CheckCircle },
+        { id: 3, title: 'Receipt', icon: Receipt },
+        { id: 4, title: 'Review', icon: CheckCircle },
       ];
 
-  const copyAccountNumber = () => {
-    navigator.clipboard.writeText(paymentType.account_number || '');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyAccountNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(paymentType.account_number || '');
+      setCopied(true);
+      setCopyError(false);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError(true);
+    }
   };
 
   const canProceedToNext = () => {
@@ -233,53 +239,53 @@ export default function PaymentSubmissionFlow({
         </div>
       </div>
 
-      {/* Progress Steps */}
-      <div className="flex items-center justify-between px-0 sm:px-2 overflow-hidden">
-        {steps.map((step, index) => {
-          const Icon = step.icon;
-          const isActive = currentStep === step.id;
-          const isCompleted = currentStep > step.id;
-
-          return (
-            <div key={step.id} className="flex items-center min-w-0">
-              <div className="flex flex-col items-center min-w-0">
-                <motion.div
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center relative shrink-0"
-                  style={{
-                    background: isCompleted
-                      ? t.mint
-                      : isActive
-                      ? t.gradOrange
-                      : fieldBg,
-                    border: isActive ? 'none' : `1px solid ${hairline}`,
-                  }}
-                  animate={isActive ? { scale: [1, 1.1, 1] } : {}}
-                  transition={{ duration: 0.3 }}
-                >
-                  {isCompleted ? (
-                    <Check className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-                  ) : (
-                    <Icon className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: isActive ? 'white' : t.textSec }} />
-                  )}
-                </motion.div>
-                <span
-                  className="text-[9px] sm:text-[10px] mt-1 sm:mt-1.5 font-medium text-center truncate max-w-[60px] sm:max-w-none"
-                  style={{ color: isActive ? t.primary : t.textSec }}
-                >
-                  {step.title}
-                </span>
-              </div>
-              {index < steps.length - 1 && (
-                <div
-                  className="w-5 sm:w-12 h-0.5 mx-0.5 sm:mx-1 shrink-0"
-                  style={{
-                    background: currentStep > step.id ? t.mint : hairline,
-                  }}
-                />
-              )}
-            </div>
-          );
-        })}
+      {/* Compact, responsive progress indicator */}
+      <div
+        className="rounded-2xl p-4"
+        style={{ background: t.card, border: `1px solid ${hairline}` }}
+        role="group"
+        aria-label="Payment submission progress"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: t.textTer }}>
+              Step {currentStep} of {steps.length}
+            </p>
+            <p className="mt-0.5 text-sm font-semibold" style={{ color: t.text }}>
+              {steps[currentStep - 1].title}
+            </p>
+          </div>
+          <span className="text-xs font-medium" style={{ color: t.textSec }}>
+            {currentStep === steps.length ? 'Almost done' : `${steps.length - currentStep} steps left`}
+          </span>
+        </div>
+        <div
+          className="mt-3 grid grid-cols-4 gap-1.5"
+          role="progressbar"
+          aria-label="Payment steps completed"
+          aria-valuemin={1}
+          aria-valuemax={steps.length}
+          aria-valuenow={currentStep}
+        >
+          {steps.map((step) => (
+            <div
+              key={step.id}
+              className="h-1.5 rounded-full transition-colors"
+              style={{ background: currentStep >= step.id ? t.primary : fieldBg }}
+            />
+          ))}
+        </div>
+        <div className="mt-2 grid grid-cols-4 gap-1.5">
+          {steps.map((step) => (
+            <span
+              key={step.id}
+              className="truncate text-[10px]"
+              style={{ color: currentStep === step.id ? t.primary : t.textTer }}
+            >
+              {step.title}
+            </span>
+          ))}
+        </div>
       </div>
 
       {/* Amount Summary Banner */}
@@ -329,57 +335,56 @@ export default function PaymentSubmissionFlow({
             <GlassCard>
               {isTransfer ? (
                 <>
-                  <div className="flex items-center gap-3 mb-6">
-                    <div
-                      className="w-12 h-12 rounded-xl flex items-center justify-center"
-                      style={{ background: `${t.primary}20` }}
-                    >
-                      <Building2 className="w-6 h-6" style={{ color: t.primary }} />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold" style={{ color: t.text }}>Transfer to This Account</h3>
-                      <p className="text-sm" style={{ color: t.textSec }}>
-                        Copy the details below and make your transfer
-                      </p>
-                    </div>
+                  <div className="mb-5">
+                    <h3 className="text-lg font-bold" style={{ color: t.text }}>Make your bank transfer</h3>
+                    <p className="mt-1 text-sm" style={{ color: t.textSec }}>
+                      Use these details in your banking app and send the exact amount below.
+                    </p>
                   </div>
 
-                  <div className="space-y-4">
-                    {/* Bank Name */}
-                    <div className="p-4 rounded-xl" style={{ background: subtleBg }}>
-                      <p className="text-xs uppercase tracking-wider mb-1" style={{ color: t.textSec }}>
-                        Bank Name
-                      </p>
-                      <p className="text-lg font-semibold" style={{ color: t.text }}>{paymentType.bank_name}</p>
+                  <div
+                    className="overflow-hidden rounded-2xl"
+                    style={{ background: subtleBg, border: `1px solid ${hairline}` }}
+                  >
+                    <div className="grid grid-cols-2">
+                      <div className="border-r p-4" style={{ borderColor: hairline }}>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: t.textTer }}>
+                          Bank
+                        </p>
+                        <p className="mt-1 text-sm font-semibold" style={{ color: t.text }}>
+                          {paymentType.bank_name || 'Not provided'}
+                        </p>
+                      </div>
+                      <div className="p-4">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: t.textTer }}>
+                          Account name
+                        </p>
+                        <p className="mt-1 text-sm font-semibold break-words" style={{ color: t.text }}>
+                          {paymentType.account_name || 'Not provided'}
+                        </p>
+                      </div>
                     </div>
 
-                    {/* Account Name */}
-                    <div className="p-4 rounded-xl" style={{ background: subtleBg }}>
-                      <p className="text-xs uppercase tracking-wider mb-1" style={{ color: t.textSec }}>
-                        Account Name
-                      </p>
-                      <p className="text-lg font-semibold" style={{ color: t.text }}>{paymentType.account_name}</p>
-                    </div>
-
-                    {/* Account Number with Copy */}
                     <div
-                      className="p-4 rounded-xl relative overflow-hidden"
-                      style={{ background: t.primarySoft, border: `1px solid ${t.primaryRing}` }}
+                      className="p-4 sm:p-5"
+                      style={{ background: t.primarySoft, borderTop: `1px solid ${t.primaryRing}` }}
                     >
-                      <div className="absolute top-0 left-0 w-1 h-full" style={{ background: t.primary }} />
-                      <p className="text-xs uppercase tracking-wider mb-1" style={{ color: t.primary }}>
-                        Account Number
+                      <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: t.primary }}>
+                        Account number
                       </p>
-                      <div className="flex items-center justify-between gap-2 sm:gap-3">
-                        <p className="text-lg sm:text-2xl font-bold tracking-wider truncate min-w-0" style={{ color: t.text }}>
-                          {paymentType.account_number}
+                      <div className="mt-1 flex items-center justify-between gap-3">
+                        <p className="min-w-0 truncate font-mono text-xl sm:text-2xl font-bold tracking-wide" style={{ color: t.text }}>
+                          {paymentType.account_number || 'Not provided'}
                         </p>
                         <motion.button
+                          type="button"
                           onClick={copyAccountNumber}
-                          className="flex items-center gap-2 px-4 py-2 rounded-lg font-medium"
+                          aria-label={copied ? 'Account number copied' : 'Copy account number'}
+                          className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors"
                           style={{
-                            background: copied ? t.mint : `${t.primary}20`,
-                            color: copied ? 'white' : t.primary,
+                            background: copied ? `${t.mint}18` : t.card,
+                            border: `1px solid ${copied ? `${t.mint}50` : t.cardBorder}`,
+                            color: copied ? t.mint : t.primary,
                           }}
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
@@ -397,21 +402,31 @@ export default function PaymentSubmissionFlow({
                           )}
                         </motion.button>
                       </div>
+                      {copyError && (
+                        <p className="mt-2 text-xs" role="status" style={{ color: t.danger }}>
+                          Could not copy automatically. Select the account number to copy it manually.
+                        </p>
+                      )}
                     </div>
+                  </div>
 
-                    {/* Amount to Transfer */}
-                    <div
-                      className="p-4 rounded-xl"
-                      style={{ background: isLight ? 'rgba(48,255,172,0.10)' : 'rgba(48,255,172,0.10)', border: `1px solid ${isLight ? '#CCF2DE' : 'rgba(48,255,172,0.30)'}` }}
-                    >
-                      <p className="text-xs uppercase tracking-wider mb-1" style={{ color: t.mint }}>
-                        Amount to Transfer
+                  <div
+                    className="mt-4 flex items-center justify-between gap-4 rounded-2xl p-4 sm:p-5"
+                    style={{ background: `${t.mint}10`, border: `1px solid ${t.mint}35` }}
+                  >
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: t.textSec }}>
+                        Amount to send
                       </p>
-                      <p className="text-xl sm:text-2xl font-bold" style={{ color: t.mint }}>
+                      <p className="mt-1 text-2xl font-bold tracking-tight" style={{ color: t.text }}>
                         {formatCurrency(totalToPay)}
                       </p>
                     </div>
+                    <Banknote className="h-6 w-6 shrink-0" style={{ color: t.mint }} />
                   </div>
+                  <p className="mt-3 text-xs leading-5" style={{ color: t.textTer }}>
+                    After the transfer, continue to enter the transaction reference and attach your receipt.
+                  </p>
                 </>
               ) : (
                 <>
@@ -528,7 +543,9 @@ export default function PaymentSubmissionFlow({
 
               {/* Full Payment Option */}
               <motion.button
+                type="button"
                 onClick={() => setPaymentOption('full')}
+                aria-pressed={paymentOption === 'full'}
                 className="w-full p-4 rounded-xl mb-3 text-left relative overflow-hidden"
                 style={{
                   background: paymentOption === 'full' ? t.primarySoft : subtleBg,
@@ -546,14 +563,21 @@ export default function PaymentSubmissionFlow({
                 )}
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-bold" style={{ color: t.text }}>Pay Full Amount</p>
+                    <p className="font-bold" style={{ color: t.text }}>Pay full amount</p>
                     <p className="text-sm mt-1" style={{ color: t.textSec }}>
                       Complete payment in one transaction
                     </p>
                   </div>
-                  <p className="text-xl font-bold" style={{ color: t.primary }}>
-                    {formatCurrency(totalOutstanding)}
-                  </p>
+                  <div className="text-right">
+                    {paymentOption === 'full' && (
+                      <span className="mb-1 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide" style={{ color: t.primary }}>
+                        <Check className="h-3 w-3" /> Selected
+                      </span>
+                    )}
+                    <p className="text-xl font-bold" style={{ color: t.primary }}>
+                      {formatCurrency(totalOutstanding)}
+                    </p>
+                  </div>
                 </div>
               </motion.button>
 
@@ -561,7 +585,9 @@ export default function PaymentSubmissionFlow({
               {allowPartial && selectedStudents.length === 0 && (
                 <>
                   <motion.button
+                    type="button"
                     onClick={() => setPaymentOption('partial')}
+                    aria-pressed={paymentOption === 'partial'}
                     className="w-full p-4 rounded-xl text-left relative overflow-hidden"
                     style={{
                       background: paymentOption === 'partial' ? t.primarySoft : subtleBg,
@@ -579,14 +605,14 @@ export default function PaymentSubmissionFlow({
                     )}
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="font-bold" style={{ color: t.text }}>Pay Partial Amount</p>
+                        <p className="font-bold" style={{ color: t.text }}>Pay a partial amount</p>
                         <p className="text-sm mt-1" style={{ color: t.textSec }}>
-                          Pay what you can now, complete later
+                          Choose an amount to pay now; the balance remains due
                         </p>
                       </div>
-                      <p className="text-sm" style={{ color: t.textSec }}>
-                        Custom
-                      </p>
+                      {paymentOption === 'partial'
+                        ? <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide" style={{ color: t.primary }}><Check className="h-3 w-3" /> Selected</span>
+                        : <span className="text-sm" style={{ color: t.textSec }}>Custom</span>}
                     </div>
                   </motion.button>
 
@@ -599,32 +625,39 @@ export default function PaymentSubmissionFlow({
                         exit={{ opacity: 0, height: 0 }}
                         className="mt-4"
                       >
-                        <label className="block text-sm font-medium mb-2" style={{ color: t.text }}>
-                          Enter Amount (Max: {formatCurrency(totalOutstanding)})
+                        <label htmlFor="partial-payment-amount" className="block text-sm font-medium mb-2" style={{ color: t.text }}>
+                          Amount to pay now
                         </label>
-                        <input
-                          type="number"
-                          value={partialAmount || ''}
-                          onChange={(e) =>
-                            setPartialAmount(
-                              Math.min(parseFloat(e.target.value) || 0, totalOutstanding)
-                            )
-                          }
-                          max={totalOutstanding}
-                          min={0}
-                          className="w-full px-4 py-3 rounded-xl text-lg font-semibold focus:outline-none focus:ring-2"
-                          style={{
-                            background: fieldBg,
-                            border: `1px solid ${hairline}`,
-                            color: t.text,
-                          }}
-                          placeholder="0.00"
-                        />
-                        {partialAmount > 0 && (
-                          <p className="text-sm mt-2" style={{ color: t.textSec }}>
-                            Remaining after this: {formatCurrency(Math.max(0, totalOutstanding - partialAmount))}
-                          </p>
-                        )}
+                        <div className="relative">
+                          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold" style={{ color: t.textTer }}>₦</span>
+                          <input
+                            id="partial-payment-amount"
+                            type="number"
+                            inputMode="decimal"
+                            value={partialAmount || ''}
+                            onChange={(e) =>
+                              setPartialAmount(
+                                Math.min(parseFloat(e.target.value) || 0, totalOutstanding)
+                              )
+                            }
+                            max={totalOutstanding}
+                            min={0}
+                            aria-describedby="partial-payment-hint"
+                            className="w-full rounded-xl py-3 pl-9 pr-4 text-lg font-semibold focus:outline-none focus:ring-2"
+                            style={{
+                              background: fieldBg,
+                              border: `1px solid ${hairline}`,
+                              color: t.text,
+                            }}
+                            placeholder="0.00"
+                          />
+                        </div>
+                        <p id="partial-payment-hint" className="mt-2 text-xs" style={{ color: t.textSec }}>
+                          Maximum {formatCurrency(totalOutstanding)}
+                          {partialAmount > 0 && (
+                            <> · Remaining after this payment: {formatCurrency(Math.max(0, totalOutstanding - partialAmount))}</>
+                          )}
+                        </p>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -653,28 +686,41 @@ export default function PaymentSubmissionFlow({
                 <div>
                   <h3 className="text-lg font-bold" style={{ color: t.text }}>Upload Payment Proof</h3>
                   <p className="text-sm" style={{ color: t.textSec }}>
-                    Provide your transaction details and receipt
+                    Add the reference from your {isTransfer ? 'bank confirmation' : 'POS receipt'} and attach a clear copy.
                   </p>
                 </div>
+              </div>
+
+              <div
+                className="mb-5 flex items-start gap-2.5 rounded-xl p-3"
+                style={{ background: `${t.primary}08`, border: `1px solid ${t.primary}25` }}
+              >
+                <Receipt className="mt-0.5 h-4 w-4 shrink-0" style={{ color: t.primary }} />
+                <p className="text-xs leading-5" style={{ color: t.textSec }}>
+                  Both the transaction reference and receipt are required so the reviewer can match this payment.
+                </p>
               </div>
 
               <div className="space-y-5">
                 {/* Transaction Reference */}
                 <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: t.text }}>
+                  <label htmlFor="payment-transaction-reference" className="block text-sm font-medium mb-2" style={{ color: t.text }}>
                     Transaction Reference <span style={{ color: t.danger }}>*</span>
                   </label>
                   <input
+                    id="payment-transaction-reference"
                     type="text"
                     value={transactionRef}
                     onChange={(e) => setTransactionRef(e.target.value)}
+                    autoComplete="off"
+                    aria-required="true"
                     className="w-full px-4 py-3 rounded-xl focus:outline-none focus:ring-2"
                     style={{
                       background: fieldBg,
                       border: `1px solid ${transactionRef ? t.mint + '80' : hairline}`,
                       color: t.text,
                     }}
-                    placeholder={isTransfer ? 'e.g., TRF/2024/11/12345' : 'POS receipt number'}
+                    placeholder={isTransfer ? 'Enter your bank transfer reference' : 'Enter your POS transaction ID'}
                   />
                   <p className="text-xs mt-1" style={{ color: t.textSec }}>
                     {isTransfer
@@ -687,9 +733,7 @@ export default function PaymentSubmissionFlow({
                 <div>
                   <FileUploader
                     onFileSelect={(file) => {
-                      if (file && !Array.isArray(file)) {
-                        setReceiptFile(file);
-                      }
+                      setReceiptFile(file && !Array.isArray(file) ? file : null);
                     }}
                     accept="image/jpeg,image/jpg,image/png,application/pdf"
                     maxSize={5 * 1024 * 1024}
@@ -768,7 +812,7 @@ export default function PaymentSubmissionFlow({
               </div>
 
               {/* Summary Grid */}
-              <div className="grid grid-cols-2 gap-3 mb-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
                 <div className="p-3 rounded-xl" style={{ background: subtleBg }}>
                   <p className="text-[10px] uppercase tracking-wider mb-1" style={{ color: t.textSec }}>
                     Payment Method
@@ -785,12 +829,22 @@ export default function PaymentSubmissionFlow({
                     {formatCurrency(totalToPay)}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl col-span-2" style={{ background: subtleBg }}>
+                <div className="p-3 rounded-xl sm:col-span-2" style={{ background: subtleBg }}>
                   <p className="text-[10px] uppercase tracking-wider mb-1" style={{ color: t.textSec }}>
                     Transaction Reference
                   </p>
                   <p className="text-sm font-semibold break-all" style={{ color: t.text }}>{transactionRef}</p>
                 </div>
+                {notes.trim() && (
+                  <div className="p-3 rounded-xl sm:col-span-2" style={{ background: subtleBg }}>
+                    <p className="text-[10px] uppercase tracking-wider mb-1" style={{ color: t.textSec }}>
+                      Note for reviewer
+                    </p>
+                    <p className="text-sm whitespace-pre-wrap break-words" style={{ color: t.text }}>
+                      {notes.trim()}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Students Summary */}
@@ -824,17 +878,16 @@ export default function PaymentSubmissionFlow({
                 </div>
               )}
 
-              {/* Warning */}
+              {/* Review expectation */}
               <div
                 className="p-4 rounded-xl flex items-start gap-3"
-                style={{ background: isLight ? 'rgba(245,158,11,0.10)' : 'rgba(245,158,11,0.10)', border: `1px solid ${isLight ? '#F5D9A8' : 'rgba(245,158,11,0.30)'}` }}
+                style={{ background: subtleBg, border: `1px solid ${hairline}` }}
               >
-                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: t.amber }} />
+                <CheckCircle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: t.mint }} />
                 <div>
-                  <p className="text-sm font-medium" style={{ color: t.text }}>Before Submitting</p>
+                  <p className="text-sm font-medium" style={{ color: t.text }}>What happens next</p>
                   <p className="text-xs mt-1" style={{ color: t.textSec }}>
-                    Ensure your payment proof is clear and the transaction reference matches.
-                    Your submission will be reviewed by an admin.
+                    Your proof will be sent securely for admin review. Your payment is marked complete after it is approved.
                   </p>
                 </div>
               </div>
@@ -895,7 +948,9 @@ export default function PaymentSubmissionFlow({
             whileHover={canProceedToNext() ? { scale: 1.02 } : {}}
             whileTap={canProceedToNext() ? { scale: 0.98 } : {}}
           >
-            Continue
+            {currentStep === 1
+              ? isTransfer ? 'I’ve made the transfer' : 'Continue to amount'
+              : currentStep === 2 ? 'Continue to proof' : 'Review submission'}
             <ArrowRight className="w-5 h-5" />
           </motion.button>
         ) : (
@@ -903,7 +958,7 @@ export default function PaymentSubmissionFlow({
             onConfirm={handleSubmit}
             loading={submitting}
             holdDuration={1500}
-            label="Hold to Submit Payment"
+            label="Hold to submit for review"
             color={t.primary}
             className="flex-1 min-w-0"
           />
