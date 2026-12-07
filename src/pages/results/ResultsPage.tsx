@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronDown, Download, FileText, HardDrive, Layers, Loader2, Lock, RefreshCw, Upload } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Download, FileText, HardDrive, Layers, Loader2, Lock, RefreshCw } from 'lucide-react';
 import { useAppNav } from '@/hooks/useAppNav';
 import { useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
 import { useActiveRole } from '@/hooks/useActiveRole';
@@ -225,16 +225,6 @@ export default function ResultsPage() {
             >
               <Lock size={12} /> Class only
             </span>
-            {context.access.can_upload && (
-              <button
-                type="button"
-                onClick={() => go('/results/upload')}
-                className="flex h-10 items-center gap-1.5 rounded-[14px] px-3.5 text-[13px] font-bold transition-transform active:scale-[0.97]"
-                style={{ background: tk.gradOrange, color: '#0F0703', boxShadow: '0 10px 22px -10px rgba(255,104,3,.75)' }}
-              >
-                <Upload size={15} /> Upload
-              </button>
-            )}
           </div>
         </header>
 
@@ -332,11 +322,7 @@ export default function ResultsPage() {
             title={context.periods.length === 0 ? 'No results yet' : `Nothing posted for ${selected.level} · ${formatSemester(selected.semester)}`}
             description={context.periods.length === 0
               ? 'You will get a notification the moment your class rep posts results.'
-              : context.access.can_upload
-                ? 'Your class has no results for this period yet. Snap the sheets and post them in under a minute.'
-                : 'Your class rep has not posted this yet. Try another period above.'}
-            canUpload={context.access.can_upload}
-            onUpload={() => go('/results/upload')}
+              : 'Your class rep has not posted this yet. Try another period above.'}
           />
         ) : (
           <>

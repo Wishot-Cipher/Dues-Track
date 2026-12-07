@@ -192,12 +192,14 @@ export function uploadResultFile(
     }
     signal?.addEventListener('abort', abort, { once: true });
     xhr.open('PUT', url);
-    xhr.setRequestHeader('Content-Type', 'application/pdf');
+    const sentHeaders = new Set<string>();
     Object.entries(headers).forEach(([name, value]) => {
-      if (name.toLowerCase() !== 'content-length' && name.toLowerCase() !== 'host') {
-        xhr.setRequestHeader(name, value);
-      }
+      const normalizedName = name.toLowerCase();
+      if (normalizedName === 'content-length' || normalizedName === 'host' || sentHeaders.has(normalizedName)) return;
+      xhr.setRequestHeader(name, value);
+      sentHeaders.add(normalizedName);
     });
+    if (!sentHeaders.has('content-type')) xhr.setRequestHeader('Content-Type', 'application/pdf');
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
         onProgress(Math.round((event.loaded / event.total) * 100));

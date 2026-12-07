@@ -305,6 +305,9 @@ export default function ClassExecDashboardPage() {
         canReviewPayments={hasPermission('can_approve_payments')}
         canSeeUnpaidMembers={hasPermission('can_approve_payments')}
         canRecordExpense={hasPermission('can_manage_expenses')}
+        canUploadResults={activeRole?.kind === 'exec'
+          && activeRole.scopeLevel === 'group'
+          && hasPermission('can_manage_admins')}
         createDuePath={`/admin/create-payment?scope=group&groupId=${encodeURIComponent(klass.id)}`}
         pendingReviewCount={stats.pending}
         moreActions={[

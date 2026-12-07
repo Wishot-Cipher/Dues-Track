@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, BarChart3, ChevronDown, Clock, Plus, Users } from 'lucide-react';
+import { ArrowRight, BarChart3, ChevronDown, Clock, Plus, Upload, Users } from 'lucide-react';
 import { useAppNav } from '@/hooks/useAppNav';
 import { useThemeTokens } from '@/hooks/useThemeTokens';
 
@@ -19,7 +19,9 @@ interface AdminWeeklyActionsProps {
   canReviewPayments: boolean;
   canSeeUnpaidMembers: boolean;
   canRecordExpense: boolean;
+  canUploadResults?: boolean;
   createDuePath?: string;
+  uploadResultsPath?: string;
   pendingReviewCount?: number;
   moreActions?: AdminActionItem[];
 }
@@ -29,7 +31,9 @@ export default function AdminWeeklyActions({
   canReviewPayments,
   canSeeUnpaidMembers,
   canRecordExpense,
+  canUploadResults = false,
   createDuePath = '/admin/create-payment',
+  uploadResultsPath = '/results/upload',
   pendingReviewCount,
   moreActions = [],
 }: AdminWeeklyActionsProps) {
@@ -44,6 +48,14 @@ export default function AdminWeeklyActions({
       icon: <Plus className="w-5 h-5" />,
       color: tk.primary,
       available: canCreateDue,
+    },
+    {
+      label: 'Upload results',
+      description: 'Post a result sheet for your class.',
+      path: uploadResultsPath,
+      icon: <Upload className="w-5 h-5" />,
+      color: tk.primary,
+      available: canUploadResults,
     },
     {
       label: 'Review payments',

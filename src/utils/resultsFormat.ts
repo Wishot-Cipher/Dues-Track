@@ -57,3 +57,8 @@ export function validAcademicSession(value: string): boolean {
   const match = /^(\d{4})\/(\d{4})$/.exec(value);
   return Boolean(match && Number(match[2]) === Number(match[1]) + 1);
 }
+
+export function formatAcademicSessionInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+  return digits.length > 4 ? `${digits.slice(0, 4)}/${digits.slice(4)}` : digits;
+}

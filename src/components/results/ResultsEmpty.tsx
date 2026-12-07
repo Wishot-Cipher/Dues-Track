@@ -1,14 +1,12 @@
-import { FileText, Sparkles, Upload } from 'lucide-react';
+import { FileText, Sparkles } from 'lucide-react';
 import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 interface ResultsEmptyProps {
   title: string;
   description: string;
-  canUpload?: boolean;
-  onUpload?: () => void;
 }
 
-export default function ResultsEmpty({ title, description, canUpload, onUpload }: ResultsEmptyProps) {
+export default function ResultsEmpty({ title, description }: ResultsEmptyProps) {
   const tk = useThemeTokens();
   return (
     <section
@@ -39,16 +37,6 @@ export default function ResultsEmpty({ title, description, canUpload, onUpload }
       </div>
       <h2 className="relative text-lg font-bold tracking-[-0.01em]" style={{ color: tk.text }}>{title}</h2>
       <p className="relative mx-auto mt-2 max-w-[300px] text-sm leading-relaxed" style={{ color: tk.textSec }}>{description}</p>
-      {canUpload && onUpload && (
-        <button
-          type="button"
-          onClick={onUpload}
-          className="relative mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-6 font-bold transition-transform active:scale-[0.98]"
-          style={{ background: tk.gradOrange, color: '#0F0703', boxShadow: '0 12px 28px -10px rgba(255,104,3,.7)' }}
-        >
-          <Upload size={17} /> Upload results
-        </button>
-      )}
     </section>
   );
 }

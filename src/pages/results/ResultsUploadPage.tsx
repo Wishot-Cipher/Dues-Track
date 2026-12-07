@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronLeft, ImagePlus, Loader2, Lock, ShieldCheck, Sun, Upload, X, Maximize } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import CompressCard from '@/components/results/CompressCard';
@@ -16,7 +16,9 @@ import {
   compressResultFiles, ResultsCompressionError, type CompressedResults,
   type CompressionProgress,
 } from '@/utils/resultsCompress';
-import { formatSemester, initialResultPeriod, validAcademicSession } from '@/utils/resultsFormat';
+import {
+  formatAcademicSessionInput, formatSemester, initialResultPeriod, validAcademicSession,
+} from '@/utils/resultsFormat';
 import { resultsErrorMessage } from '@/utils/resultsErrors';
 
 type UploadStage = 'loading' | 'pick' | 'processing' | 'review' | 'checking' | 'uploading' | 'saving';
@@ -58,6 +60,8 @@ export default function ResultsUploadPage() {
   const [compressController, setCompressController] = useState<AbortController | null>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const filesInput = useRef<HTMLInputElement>(null);
+  const sessionInput = useRef<HTMLInputElement>(null);
+  const sessionCaret = useRef<number | null>(null);
   const uploadController = useRef<AbortController | null>(null);
   const compressionController = useRef<AbortController | null>(null);
 
@@ -78,6 +82,12 @@ export default function ResultsUploadPage() {
   const label = (text: string) => (
     <span className="mb-2 block text-[10.5px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>{text}</span>
   );
+
+  useLayoutEffect(() => {
+    if (sessionCaret.current === null) return;
+    sessionInput.current?.setSelectionRange(sessionCaret.current, sessionCaret.current);
+    sessionCaret.current = null;
+  }, [session]);
 
   useEffect(() => () => {
     uploadController.current?.abort();
@@ -442,7 +452,28 @@ export default function ResultsUploadPage() {
             <section>
               <label>
                 {label('Session · auto-filled')}
-                <input value={session} disabled={isUploading} onChange={(event) => setSession(event.target.value)} maxLength={9} inputMode="numeric" placeholder="2025/2026" className="h-[54px] w-full rounded-2xl px-4 text-[15px] outline-none transition-shadow focus:shadow-[0_0_0_3px_rgba(255,104,3,.25)]" style={inputStyle} />
+                <input
+                  ref={sessionInput}
+                  value={session}
+                  disabled={isUploading}
+                  onChange={(event) => {
+                    const inputValue = event.currentTarget.value;
+                    const cursor = event.currentTarget.selectionStart ?? inputValue.length;
+                    const digitsBeforeCursor = inputValue.slice(0, cursor).replace(/\D/g, '').length;
+                    const formattedSession = formatAcademicSessionInput(inputValue);
+                    sessionCaret.current = null;
+                    if (formattedSession !== session) {
+                      sessionCaret.current = digitsBeforeCursor > 4
+                        ? digitsBeforeCursor + 1
+                        : digitsBeforeCursor;
+                    }
+                    setSession(formattedSession);
+                  }}
+                  inputMode="numeric"
+                  placeholder="2025/2026"
+                  className="h-[54px] w-full rounded-2xl px-4 text-[15px] outline-none transition-shadow focus:shadow-[0_0_0_3px_rgba(255,104,3,.25)]"
+                  style={inputStyle}
+                />
               </label>
               {session && !validAcademicSession(session)
                 ? <span className="mt-1.5 block text-xs" style={{ color: tk.danger }}>Use the format 2025/2026.</span>
