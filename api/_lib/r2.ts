@@ -100,16 +100,16 @@ export function assertSafeKey(key: string): void {
 const objectPath = (bucket: string, key: string) =>
   `/${bucket}/${key.split('/').map(rfc3986).join('/')}`
 
-export function presignPut(key: string, sizeBytes: number, expiresSeconds = 600): { url: string; headers: Record<string, string> } {
+export function presignPut(key: string, expiresSeconds = 600): { url: string; headers: Record<string, string> } {
   assertSafeKey(key)
   const c = cfg()
-  const headers = { 'content-type': 'application/pdf', 'content-length': String(sizeBytes) }
+  const headers = { 'content-type': 'application/pdf' }
   const url = presign({
     method: 'PUT', host: c.host, path: objectPath(c.bucket, key),
     accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey,
     expiresSeconds, signedHeaders: headers,
   })
-  return { url, headers: { 'Content-Type': 'application/pdf' } }   // browser sets Content-Length itself
+  return { url, headers: { 'Content-Type': 'application/pdf' } }
 }
 
 export function presignGet(key: string, opts: { filename?: string; attachment?: boolean; expiresSeconds?: number } = {}): string {

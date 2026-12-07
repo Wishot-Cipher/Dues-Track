@@ -206,9 +206,18 @@ export function uploadResultFile(
     xhr.onload = () => {
       cleanup();
       if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new ResultsError('Upload failed. Check your connection and retry.', undefined, xhr.status));
+      else reject(new ResultsError(
+        xhr.status === 403
+          ? 'R2 rejected the signed upload (403). Check the bucket write permission and upload signature.'
+          : `Upload failed (HTTP ${xhr.status}). Please try again.`,
+        undefined,
+        xhr.status,
+      ));
     };
-    xhr.onerror = () => { cleanup(); reject(new ResultsError('Upload failed. Check your connection and retry.')); };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new ResultsError('The upload was blocked before a response could be read. Check your connection and the R2 bucket CORS policy.'));
+    };
     xhr.onabort = () => { cleanup(); reject(new ResultsError('Upload was cancelled.')); };
     xhr.send(file);
   });

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ChevronLeft, ImagePlus, Loader2, Lock, Upload, X } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ImagePlus, Loader2, Lock, ShieldCheck, Sun, Upload, X, Maximize } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import CompressCard from '@/components/results/CompressCard';
+import ResultsBackdrop from '@/components/results/ResultsBackdrop';
 import ResultsSkeleton from '@/components/results/ResultsSkeleton';
 import { useActiveRole } from '@/hooks/useActiveRole';
 import { useAppNav } from '@/hooks/useAppNav';
@@ -15,10 +16,18 @@ import {
   compressResultFiles, ResultsCompressionError, type CompressedResults,
   type CompressionProgress,
 } from '@/utils/resultsCompress';
-import { initialResultPeriod, validAcademicSession } from '@/utils/resultsFormat';
+import { formatSemester, initialResultPeriod, validAcademicSession } from '@/utils/resultsFormat';
 import { resultsErrorMessage } from '@/utils/resultsErrors';
 
 type UploadStage = 'loading' | 'pick' | 'processing' | 'review' | 'checking' | 'uploading' | 'saving';
+
+const TYPES: Array<{ id: ResultSheet['result_type']; label: string }> = [
+  { id: 'exam', label: 'Exam' },
+  { id: 'mid_semester', label: 'Mid-sem' },
+  { id: 'ca', label: 'CA' },
+  { id: 'resit', label: 'Resit' },
+  { id: 'other', label: 'Other' },
+];
 
 export default function ResultsUploadPage() {
   const tk = useThemeTokens();
@@ -62,6 +71,12 @@ export default function ResultsUploadPage() {
     && level
     && validAcademicSession(session)
     && authorised,
+  );
+  const warmText = tk.isLight ? '#B84400' : tk.primaryHi;
+  const mintText = tk.isLight ? '#0A7A52' : tk.mint;
+  const step = stage === 'pick' || stage === 'processing' ? 1 : 2;
+  const label = (text: string) => (
+    <span className="mb-2 block text-[10.5px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>{text}</span>
   );
 
   useEffect(() => () => {
@@ -249,203 +264,242 @@ export default function ResultsUploadPage() {
   if (stage === 'loading') return <ResultsSkeleton />;
   if (!context) return null;
 
+  const inputStyle = { background: tk.input, color: tk.text, border: `1px solid ${tk.inputBorder}` };
+  const uploadLabel = stage === 'checking' ? 'Checking…' : stage === 'uploading' ? `Uploading ${uploadPercent}%` : stage === 'saving' ? 'Saving…' : 'Upload to my class';
+  const barWidth = stage === 'checking' ? 8 : stage === 'saving' ? 100 : uploadPercent;
+
   return (
-    <div className="mx-auto w-full max-w-[640px] px-[18px] pb-28 pt-3">
-      <header className="relative mb-4 flex h-10 items-center justify-between">
-        <button type="button" onClick={back} disabled={stage === 'processing'} aria-label="Back to results" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: tk.text, background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
-          <ChevronLeft size={20} />
-        </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-base font-bold" style={{ color: tk.text }}>Upload results</h1>
-        <span className="w-10" aria-hidden="true" />
-      </header>
-
-      {stage === 'pick' && (
-        <section className="rounded-[22px] border-dashed p-6 text-center" style={{ background: tk.card, border: `1px dashed ${tk.cardBorder}` }}>
-          <span className="mx-auto flex h-[52px] w-[52px] items-center justify-center rounded-2xl" style={{ background: tk.primarySoft, color: tk.primary, border: `1px solid ${tk.primaryRing}` }}>
-            <Camera size={23} />
-          </span>
-          <h2 className="mt-4 text-lg font-bold" style={{ color: tk.text }}>Add photos or a PDF</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm" style={{ color: tk.textSec }}>Photos of each page, flat and well lit. We shrink them for you. Up to 20 pages.</p>
-          <div className="mt-5 grid gap-2 sm:grid-cols-2">
-            <button type="button" onClick={() => cameraInput.current?.click()} className="flex h-12 items-center justify-center gap-2 rounded-2xl font-semibold" style={{ background: tk.primarySoft, color: tk.primary }}>
-              <Camera size={17} /> Take photos
-            </button>
-            <button type="button" onClick={() => filesInput.current?.click()} className="flex h-12 items-center justify-center gap-2 rounded-2xl font-semibold" style={{ background: tk.overlay, color: tk.text, border: `1px solid ${tk.cardBorder}` }}>
-              <ImagePlus size={17} /> Choose files
-            </button>
+    <div className="relative">
+      <ResultsBackdrop />
+      <div className="relative mx-auto w-full max-w-[640px] px-[18px] pb-32 pt-3">
+        <header className="results-rise mb-5 flex items-center gap-3">
+          <button type="button" onClick={back} disabled={stage === 'processing'} aria-label="Back to results" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40" style={{ color: tk.text, background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+            <ChevronLeft size={20} />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[20px] font-bold leading-tight tracking-[-0.015em]" style={{ color: tk.text }}>Upload results</h1>
+            <p className="text-xs" style={{ color: tk.textSec }}>{step === 1 ? 'Add your pages' : 'Tell your class what this is'}</p>
           </div>
-          <input ref={cameraInput} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={onFilesChosen} />
-          <input ref={filesInput} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={onFilesChosen} />
-          {errorText && <p className="mt-4 text-sm" style={{ color: tk.danger }}>{errorText}</p>}
-        </section>
-      )}
-
-      {stage === 'processing' && (
-        <section className="rounded-[22px] p-5" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
-          <div className="flex items-center gap-3">
-            <Loader2 className="animate-spin" size={20} style={{ color: tk.primary }} />
-            <div className="flex-1">
-              <p className="font-bold" style={{ color: tk.text }}>Preparing page {Math.max(progress.page, 1)} of {Math.max(progress.total, 1)}</p>
-              <p className="mt-1 text-sm" style={{ color: tk.textSec }}>Shrinking and securing your pages</p>
-            </div>
-            <button type="button" onClick={cancelCompression} className="flex h-11 items-center gap-2 rounded-xl px-3 text-sm" style={{ color: tk.textSec, background: tk.overlay }}>
-              <X size={15} /> Cancel
-            </button>
+          <div className="flex items-center gap-1.5" aria-label={`Step ${step} of 2`}>
+            {[1, 2].map((n) => (
+              <span key={n} className="h-1.5 rounded-full transition-all" style={{ width: n === step ? 24 : 8, background: n <= step ? tk.primary : tk.textTer }} />
+            ))}
           </div>
-          <div className="mt-4 h-1.5 overflow-hidden rounded-full" style={{ background: tk.overlay }}>
-            <div className="h-full rounded-full transition-all" style={{ width: `${progress.total ? Math.round((progress.page / progress.total) * 100) : 5}%`, background: tk.mint }} />
-          </div>
-        </section>
-      )}
+        </header>
 
-      {(stage === 'review' || isUploading) && compressed && (
-        <div className="space-y-3.5">
-          <CompressCard originalBytes={compressed.originalBytes} compressedBytes={compressed.pdf.size} pageCount={compressed.pageCount} />
-
-          {compressed.pdf.size > 3 * 1024 * 1024 && (
-            <p className="rounded-xl px-3 py-2 text-sm" style={{ color: tk.amber, background: tk.overlay }}>
-              This result is larger than 3 MB, but is within the 10 MB class limit.
-            </p>
-          )}
-
-          <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Course title</span>
-            <input value={courseTitle} onChange={(event) => { setCourseTitle(event.target.value); setDuplicateError(''); }} maxLength={160} placeholder="EEE 301 · Circuit Theory II" className="h-[52px] w-full rounded-2xl px-4 text-[15px] outline-none" style={{ background: tk.input, color: tk.text, border: `1px solid ${tk.inputBorder}` }} />
-          </label>
-          {duplicateError && (
-            <div className="space-y-2">
-              <p className="text-sm" style={{ color: tk.danger }}>{duplicateError}</p>
-              {duplicateSheet?.is_mine && (
-                <button type="button" onClick={() => setCancelOpen(true)} className="min-h-11 rounded-xl px-3 text-sm font-semibold" style={{ color: tk.primary, background: tk.primarySoft }}>
-                  Remove the old sheet
+        {stage === 'pick' && (
+          <div className="results-rise space-y-4">
+            <section className="relative overflow-hidden rounded-[28px] px-6 pb-7 pt-8 text-center" style={{ background: tk.card, border: `1.5px dashed ${tk.primaryRing}`, boxShadow: tk.shadow }}>
+              <div aria-hidden="true" className="absolute left-1/2 top-0 h-36 w-60 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: tk.blob1, filter: 'blur(48px)' }} />
+              <span className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-[20px]" style={{ background: tk.gradOrange, color: '#0F0703', boxShadow: '0 16px 30px -12px rgba(255,104,3,.75)' }}>
+                <Camera size={28} />
+              </span>
+              <h2 className="relative mt-5 text-xl font-bold tracking-[-0.015em]" style={{ color: tk.text }}>Add photos or a PDF</h2>
+              <p className="relative mx-auto mt-2 max-w-[300px] text-sm leading-relaxed" style={{ color: tk.textSec }}>
+                We shrink them to about 1–2 MB so everyone opens them fast. Up to 20 pages.
+              </p>
+              <div className="relative mt-6 grid gap-2.5 sm:grid-cols-2">
+                <button type="button" onClick={() => cameraInput.current?.click()} className="flex h-[52px] items-center justify-center gap-2 rounded-2xl font-bold transition-transform active:scale-[0.98]" style={{ background: tk.gradOrange, color: '#0F0703', boxShadow: '0 12px 26px -10px rgba(255,104,3,.75)' }}>
+                  <Camera size={18} /> Take photos
                 </button>
-              )}
-            </div>
-          )}
-          {title.length > 160 && <p className="text-sm" style={{ color: tk.danger }}>Course title must be 160 characters or fewer.</p>}
+                <button type="button" onClick={() => filesInput.current?.click()} className="flex h-[52px] items-center justify-center gap-2 rounded-2xl font-semibold transition-transform active:scale-[0.98]" style={{ background: tk.overlay, color: tk.text, border: `1px solid ${tk.cardBorder}` }}>
+                  <ImagePlus size={18} /> Choose files
+                </button>
+              </div>
+              <input ref={cameraInput} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={onFilesChosen} />
+              <input ref={filesInput} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={onFilesChosen} />
+              {errorText && <p className="relative mt-4 rounded-xl px-3 py-2 text-sm" style={{ color: tk.danger, background: tk.overlay }}>{errorText}</p>}
+            </section>
 
-          <section>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Level</span>
-              {context.group.duration_known && context.group.course_duration && (
-                <span className="text-[11px] font-bold uppercase tracking-[.12em]" style={{ color: tk.isLight ? '#B84400' : tk.primary }}>{context.group.course_duration}-year programme</span>
-              )}
+            <section className="grid grid-cols-3 gap-2">
+              {[
+                { icon: <Maximize size={16} />, text: 'Fill the frame, one page per photo' },
+                { icon: <Sun size={16} />, text: 'Good light, no shadows or glare' },
+                { icon: <ShieldCheck size={16} />, text: 'Check reg numbers are readable' },
+              ].map((tip) => (
+                <div key={tip.text} className="rounded-2xl p-3" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+                  <span style={{ color: warmText }}>{tip.icon}</span>
+                  <p className="mt-2 text-[11.5px] leading-snug" style={{ color: tk.textSec }}>{tip.text}</p>
+                </div>
+              ))}
+            </section>
+          </div>
+        )}
+
+        {stage === 'processing' && (
+          <section className="results-rise rounded-[26px] p-5" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}`, boxShadow: tk.shadow }}>
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ background: tk.primarySoft, border: `1px solid ${tk.primaryRing}` }}>
+                <Loader2 className="animate-spin" size={22} style={{ color: tk.primary }} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold" style={{ color: tk.text }}>Preparing page {Math.max(progress.page, 1)} of {Math.max(progress.total, 1)}</p>
+                <p className="mt-0.5 text-sm" style={{ color: tk.textSec }}>Shrinking and securing your pages</p>
+              </div>
+              <button type="button" onClick={cancelCompression} className="flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold" style={{ color: tk.textSec, background: tk.overlay }}>
+                <X size={15} /> Cancel
+              </button>
             </div>
-            <div
-              className="grid gap-2"
-              style={{ gridTemplateColumns: `repeat(${context.levels.length <= 4 ? 4 : 3}, minmax(0, 1fr))` }}
-            >
-              {context.levels.map((item) => {
-                const locked = !item.unlocked;
-                const active = level === item.level;
-                return (
-                  <button
-                    type="button"
-                    key={item.level}
-                    disabled={locked || isUploading}
-                    onClick={() => {
-                      setLevel(item.level);
-                      setSession(item.suggested_session || '');
-                    }}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-1 text-sm font-semibold"
-                    style={{
-                      color: active ? '#0F0703' : locked ? tk.textTer : tk.text,
-                      background: active ? tk.gradOrange : tk.card,
-                      border: `1px ${locked ? 'dashed' : 'solid'} ${active ? 'transparent' : tk.cardBorder}`,
-                      opacity: locked ? 0.55 : 1,
-                    }}
-                  >
-                    {locked && <Lock size={14} />}{item.level}
-                  </button>
-                );
-              })}
+            <div className="mt-5 h-2 overflow-hidden rounded-full" style={{ background: tk.divider }}>
+              <div className="h-full rounded-full transition-all duration-300" style={{ width: `${progress.total ? Math.max(6, Math.round((progress.page / progress.total) * 100)) : 6}%`, background: tk.gradGreen }} />
             </div>
-            {context.group.entry_year && context.group.current_level && (
-              <p className="mt-2 text-xs" style={{ color: tk.textSec }}>
-                Entry {context.group.entry_year} · you are in {context.group.current_level} · later levels unlock as your class is promoted
+          </section>
+        )}
+
+        {(stage === 'review' || isUploading) && compressed && (
+          <div className="results-rise space-y-5">
+            <CompressCard originalBytes={compressed.originalBytes} compressedBytes={compressed.pdf.size} pageCount={compressed.pageCount} />
+
+            {compressed.pdf.size > 3 * 1024 * 1024 && (
+              <p className="rounded-xl px-3 py-2 text-sm" style={{ color: tk.amber, background: tk.overlay }}>
+                This result is larger than 3 MB, but is within the 10 MB class limit.
               </p>
             )}
-          </section>
 
-          <section>
-            <span className="mb-2 block text-[11px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Semester</span>
-            <div className="grid grid-cols-2 gap-1 rounded-2xl p-1" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
-              {[1, 2].map((value) => (
-                <button key={value} type="button" onClick={() => setSemester(value)} className="min-h-11 rounded-[13px] text-sm font-semibold" style={{ color: semester === value ? tk.primary : tk.textSec, background: semester === value ? tk.primarySoft : 'transparent' }}>
-                  {value === 1 ? 'First' : 'Second'}
-                </button>
-              ))}
+            <section>
+              <label>
+                {label('Course')}
+                <input value={courseTitle} onChange={(event) => { setCourseTitle(event.target.value); setDuplicateError(''); }} disabled={isUploading} maxLength={160} placeholder="EEE 301 · Circuit Theory II" className="h-[54px] w-full rounded-2xl px-4 text-[15px] outline-none transition-shadow focus:shadow-[0_0_0_3px_rgba(255,104,3,.25)]" style={inputStyle} />
+              </label>
+              <p className="mt-1.5 text-xs" style={{ color: tk.textTer }}>Tip: put the course code first, then “·”, then the name.</p>
+              {duplicateError && (
+                <div className="mt-2 space-y-2">
+                  <p className="text-sm" style={{ color: tk.danger }}>{duplicateError}</p>
+                  {duplicateSheet?.is_mine && (
+                    <button type="button" onClick={() => setCancelOpen(true)} className="min-h-11 rounded-xl px-3 text-sm font-semibold" style={{ color: tk.primary, background: tk.primarySoft }}>
+                      Remove the old sheet
+                    </button>
+                  )}
+                </div>
+              )}
+              {title.length > 160 && <p className="mt-1.5 text-sm" style={{ color: tk.danger }}>Course title must be 160 characters or fewer.</p>}
+            </section>
+
+            <section>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[10.5px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Level</span>
+                {context.group.duration_known && context.group.course_duration && (
+                  <span className="rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[.1em]" style={{ color: warmText, background: tk.primarySoft }}>{context.group.course_duration}-year programme</span>
+                )}
+              </div>
+              <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${context.levels.length <= 4 ? 4 : 3}, minmax(0, 1fr))` }}>
+                {context.levels.map((item) => {
+                  const locked = !item.unlocked;
+                  const active = level === item.level;
+                  return (
+                    <button
+                      type="button"
+                      key={item.level}
+                      disabled={locked || isUploading}
+                      onClick={() => { setLevel(item.level); setSession(item.suggested_session || ''); }}
+                      aria-pressed={active}
+                      className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl px-1 text-sm font-bold transition-all"
+                      style={{
+                        color: active ? '#0F0703' : locked ? tk.textTer : tk.text,
+                        background: active ? tk.gradOrange : tk.card,
+                        border: `1px ${locked ? 'dashed' : 'solid'} ${active ? 'transparent' : tk.cardBorder}`,
+                        opacity: locked ? 0.55 : 1,
+                        boxShadow: active ? '0 8px 18px -8px rgba(255,104,3,.8)' : 'none',
+                      }}
+                    >
+                      {locked && <Lock size={13} />}{item.level}
+                    </button>
+                  );
+                })}
+              </div>
+              {context.group.entry_year && context.group.current_level && (
+                <p className="mt-2 text-xs" style={{ color: tk.textSec }}>
+                  Entry {context.group.entry_year} · you are in {context.group.current_level} · later levels unlock as your class is promoted
+                </p>
+              )}
+            </section>
+
+            <section>
+              {label('Semester')}
+              <div className="grid grid-cols-2 gap-[3px] rounded-2xl p-[3px]" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+                {[1, 2].map((value) => (
+                  <button key={value} type="button" disabled={isUploading} onClick={() => setSemester(value)} aria-pressed={semester === value} className="min-h-11 rounded-[13px] text-sm font-bold transition-all" style={{ color: semester === value ? '#0F0703' : tk.textSec, background: semester === value ? tk.gradOrange : 'transparent', boxShadow: semester === value ? '0 6px 14px -6px rgba(255,104,3,.7)' : 'none' }}>
+                    {value === 1 ? 'First' : 'Second'}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              {label('Result type')}
+              <div data-no-swipe className="-mx-[18px] flex gap-2 overflow-x-auto px-[18px] [scrollbar-width:none]">
+                {TYPES.map((item) => {
+                  const active = resultType === item.id;
+                  return (
+                    <button key={item.id} type="button" disabled={isUploading} onClick={() => setResultType(item.id)} aria-pressed={active} className="h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold" style={{ background: active ? tk.primarySoft : tk.card, color: active ? warmText : tk.textSec, border: `1px solid ${active ? tk.primaryRing : tk.cardBorder}` }}>
+                      {active && <Check size={13} className="mr-1 inline -mt-0.5" />}{item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section>
+              <label>
+                {label('Session · auto-filled')}
+                <input value={session} disabled={isUploading} onChange={(event) => setSession(event.target.value)} maxLength={9} inputMode="numeric" placeholder="2025/2026" className="h-[54px] w-full rounded-2xl px-4 text-[15px] outline-none transition-shadow focus:shadow-[0_0_0_3px_rgba(255,104,3,.25)]" style={inputStyle} />
+              </label>
+              {session && !validAcademicSession(session)
+                ? <span className="mt-1.5 block text-xs" style={{ color: tk.danger }}>Use the format 2025/2026.</span>
+                : <span className="mt-1.5 block text-xs" style={{ color: tk.textTer }}>Change it only when posting an older result.</span>}
+            </section>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl p-3.5" style={{ background: authorised ? `color-mix(in srgb, ${tk.mint} 9%, transparent)` : tk.overlay, border: `1px solid ${authorised ? `color-mix(in srgb, ${tk.mint} 35%, transparent)` : tk.cardBorder}` }}>
+              <input type="checkbox" checked={authorised} disabled={isUploading} onChange={(event) => setAuthorised(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" style={{ accentColor: tk.primary }} />
+              <span className="text-sm leading-snug" style={{ color: tk.text }}>
+                I am authorised to share these results with my class.
+                <span className="mt-1 block text-xs" style={{ color: tk.textSec }}><Lock size={11} className="mr-1 inline -mt-0.5" style={{ color: mintText }} />Only verified members of this class can open them.</span>
+              </span>
+            </label>
+            {errorText && <p className="rounded-xl px-3 py-2 text-sm" style={{ color: tk.danger, background: tk.overlay }}>{errorText}</p>}
+          </div>
+        )}
+
+        {(stage === 'review' || isUploading) && (
+          <footer className="fixed inset-x-0 bottom-0 z-40 border-t px-[18px] pb-[calc(14px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl" style={{ background: tk.isLight ? 'rgba(255,251,247,.92)' : 'rgba(15,7,3,.9)', borderColor: tk.divider }}>
+            <div className="mx-auto max-w-[640px]">
+              {isUploading && (
+                <div className="mb-3 h-1.5 overflow-hidden rounded-full" style={{ background: tk.divider }}>
+                  <div className="h-full rounded-full transition-all" style={{ width: `${barWidth}%`, background: tk.gradGreen }} />
+                </div>
+              )}
+              <p className="mb-2 truncate text-center text-xs" style={{ color: tk.textSec }}>
+                {level || 'Level'} · {session || 'Session'} · {formatSemester(semester)}
+              </p>
+              <button type="button" disabled={!formValid || isUploading} onClick={() => void submitUpload()} className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[18px] font-bold transition-opacity disabled:opacity-50" style={{ background: tk.gradOrange, color: '#0F0703', boxShadow: formValid ? '0 14px 30px -12px rgba(255,104,3,.8)' : 'none' }}>
+                {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
+                {uploadLabel}
+              </button>
             </div>
-          </section>
+          </footer>
+        )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Session · auto</span>
-              <input value={session} onChange={(event) => setSession(event.target.value)} maxLength={9} placeholder="2025/2026" className="h-[52px] w-full rounded-2xl px-4 text-sm outline-none" style={{ background: tk.input, color: tk.text, border: `1px solid ${tk.inputBorder}` }} />
-              {session && !validAcademicSession(session) && <span className="mt-1 block text-xs" style={{ color: tk.danger }}>Use YYYY/YYYY+1.</span>}
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Type</span>
-              <select value={resultType} onChange={(event) => setResultType(event.target.value as ResultSheet['result_type'])} className="h-[52px] w-full rounded-2xl px-4 text-sm outline-none" style={{ background: tk.input, color: tk.text, border: `1px solid ${tk.inputBorder}` }}>
-                <option value="exam">Exam</option>
-                <option value="mid_semester">Mid-semester</option>
-                <option value="ca">CA</option>
-                <option value="resit">Resit</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
-          </div>
-
-          <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-3" style={{ background: tk.overlay }}>
-            <input type="checkbox" checked={authorised} onChange={(event) => setAuthorised(event.target.checked)} className="h-5 w-5 shrink-0" style={{ accentColor: tk.primary }} />
-            <span className="text-sm" style={{ color: tk.text }}>I am authorised to share these results with my class.</span>
-          </label>
-          {errorText && <p className="rounded-xl px-3 py-2 text-sm" style={{ color: tk.danger, background: tk.overlay }}>{errorText}</p>}
-        </div>
-      )}
-
-      {isUploading && (
-        <div className="mt-4 rounded-2xl p-4" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
-          <p className="text-sm font-semibold" style={{ color: tk.text }}>
-            {stage === 'checking' ? 'Checking' : stage === 'uploading' ? `Uploading ${uploadPercent}%` : 'Saving'}
-          </p>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ background: tk.overlay }}>
-            <div className="h-full rounded-full transition-all" style={{ width: stage === 'checking' ? '8%' : stage === 'saving' ? '100%' : `${uploadPercent}%`, background: tk.mint }} />
-          </div>
-        </div>
-      )}
-
-      {(stage === 'review' || isUploading) && (
-        <footer className="fixed inset-x-0 bottom-0 z-40 border-t px-[18px] pb-[calc(14px+env(safe-area-inset-bottom))] pt-3" style={{ background: tk.bg, borderColor: tk.divider }}>
-          <div className="mx-auto flex max-w-[640px] items-center gap-3">
-            <button type="button" disabled={!formValid || isUploading} onClick={() => void submitUpload()} className="flex h-[54px] flex-1 items-center justify-center gap-2 rounded-[18px] font-bold disabled:opacity-50" style={{ background: tk.gradOrange, color: '#0F0703' }}>
-              {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
-              {stage === 'checking' ? 'Checking' : stage === 'uploading' ? `Uploading ${uploadPercent}%` : stage === 'saving' ? 'Saving' : 'Upload to my class'}
-            </button>
-          </div>
-        </footer>
-      )}
-
-      <ConfirmDialog
-        isOpen={cancelOpen}
-        onClose={() => setCancelOpen(false)}
-        onConfirm={() => {
-          if (duplicateSheet) {
-            setCancelOpen(false);
-            void removeDuplicate();
-          } else {
-            uploadController.current?.abort();
-            setCancelOpen(false);
-            go('/results');
-          }
-        }}
-        title={duplicateSheet ? 'Remove the old sheet?' : 'Leave this upload?'}
-        message={duplicateSheet
-          ? 'Your class will lose access to the old sheet immediately. It can be recovered for 7 days.'
-          : 'The upload will stop and your class will not receive this result.'}
-        type="warning"
-        confirmText={duplicateSheet ? 'Remove old sheet' : 'Leave upload'}
-      />
+        <ConfirmDialog
+          isOpen={cancelOpen}
+          onClose={() => setCancelOpen(false)}
+          onConfirm={() => {
+            if (duplicateSheet) {
+              setCancelOpen(false);
+              void removeDuplicate();
+            } else {
+              uploadController.current?.abort();
+              setCancelOpen(false);
+              go('/results');
+            }
+          }}
+          title={duplicateSheet ? 'Remove the old sheet?' : 'Leave this upload?'}
+          message={duplicateSheet
+            ? 'Your class will lose access to the old sheet immediately. It can be recovered for 7 days.'
+            : 'The upload will stop and your class will not receive this result.'}
+          type="warning"
+          confirmText={duplicateSheet ? 'Remove old sheet' : 'Leave upload'}
+        />
+      </div>
     </div>
   );
 }

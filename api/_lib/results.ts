@@ -80,7 +80,7 @@ export async function handleResults(supabase: any, req: any, res: any) {
         })
         if (error) return fail(res, 500, 'Could not start the upload')
         if (!data?.ok) return res.status(200).json(data)
-        const put = presignPut(data.object_key, size)
+        const put = presignPut(data.object_key)
         return res.status(200).json({
           ok: true, sheetId: data.sheet_id, objectKey: data.object_key,
           uploadUrl: put.url, uploadHeaders: put.headers, expiresInSeconds: 600,
