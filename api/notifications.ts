@@ -24,6 +24,7 @@
 import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
 import { verifyMember, setCorsHeaders } from './_lib/auth.js';
+import { handleResults } from './_lib/results.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE;
@@ -35,11 +36,18 @@ if (vapidPublicKey && vapidPrivateKey) {
   webpush.setVapidDetails(vapidEmail, vapidPublicKey, vapidPrivateKey);
 }
 
-type Action = 'mark-read' | 'save-subscription' | 'send-push';
+type Action = 'mark-read' | 'save-subscription' | 'send-push' | 'results';
 
 export default async function handler(req: any, res: any) {
   setCorsHeaders(req, res);
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // Results Vault: daily cleanup of deleted result files (Vercel cron calls with GET).
+  if (req.method === 'GET' && req.query?.action === 'results-purge') {
+    if (!supabaseUrl || !serviceRole) return res.status(500).json({ error: 'Server configuration error' });
+    req.body = { op: 'purge' };
+    return handleResults(createClient(supabaseUrl, serviceRole), req, res);
+  }
   if (req.method !== 'POST')    return res.status(405).json({ error: 'Method not allowed' });
 
   if (!supabaseUrl || !serviceRole) {
@@ -50,6 +58,9 @@ export default async function handler(req: any, res: any) {
   if (!action) return res.status(400).json({ error: 'Missing `action`' });
 
   const supabase = createClient(supabaseUrl, serviceRole);
+
+  // Results Vault: identity comes from the signed session token, not callerId.
+  if (action === 'results') return handleResults(supabase, req, res);
 
   // Universal auth gate
   const callerId = req.body?.callerId || req.body?.userId;

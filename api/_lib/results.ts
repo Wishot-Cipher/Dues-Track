@@ -1,0 +1,177 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/**
+ * Results Vault server logic. Lives in _lib/ so it is NOT a separate Vercel
+ * function (Hobby plan: 12 max). api/notifications.ts dispatches to handleResults().
+ *
+ * Identity: the member id comes ONLY from the signed session token
+ * (Authorization: Bearer <token>, minted by /api/auth/login). A member id sent in
+ * the request body is ignored, so nobody can act as a classmate by knowing their UUID.
+ *
+ * Ops (body.op):
+ *   context            -> get_results_context
+ *   list               -> list_result_sheets
+ *   sign-upload        -> authorize_result_upload + signed PUT link
+ *   register           -> checks the file in R2, then register_result_sheet
+ *   sign-download      -> get_result_file_for_access + signed GET link (view | download)
+ *   delete             -> delete_result_sheet (soft delete; file purged later)
+ *   grant-uploader / revoke-uploader / list-uploaders
+ *   purge              -> cron only (Authorization: Bearer CRON_SECRET)
+ */
+
+import { verifyMember } from './auth.js'
+import { verifyMemberToken } from './jwt.js'
+import { presignPut, presignGet, inspectObject, deleteObject } from './r2.js'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
+const MAX_BYTES = 10 * 1024 * 1024
+
+const fail = (res: any, status: number, error: string) => res.status(status).json({ ok: false, error })
+
+function bearer(req: any): string {
+  const h = String(req.headers?.authorization || req.headers?.Authorization || '')
+  return h.toLowerCase().startsWith('bearer ') ? h.slice(7).trim() : ''
+}
+
+export async function handleResults(supabase: any, req: any, res: any) {
+  const op = String(req.body?.op || '')
+
+  // ── Cron: no member, secret only ───────────────────────────
+  if (op === 'purge') {
+    const secret = process.env.CRON_SECRET
+    if (!secret || bearer(req) !== secret) return fail(res, 401, 'Unauthorized')
+    return purge(supabase, res)
+  }
+
+  // ── Everyone else: verified session token ─────────────────
+  const jwtSecret = process.env.SUPABASE_JWT_SECRET
+  if (!jwtSecret) return fail(res, 500, 'Server configuration error')
+  const claims = verifyMemberToken(bearer(req), jwtSecret)
+  if (!claims?.sub) return fail(res, 401, 'Session expired. Please sign in again.')
+
+  const auth = await verifyMember(supabase, claims.sub)     // still active and not suspended?
+  if (!auth.valid || !auth.data) return fail(res, auth.status || 401, auth.error || 'Unauthorized')
+  const me = auth.data.id
+  const b = req.body || {}
+
+  try {
+    switch (op) {
+      case 'context': {
+        if (!isUuid(b.groupId)) return fail(res, 400, 'Missing class')
+        return respond(res, await supabase.rpc('get_results_context', { p_member_id: me, p_group_id: b.groupId }))
+      }
+
+      case 'list': {
+        if (!isUuid(b.groupId)) return fail(res, 400, 'Missing class')
+        return respond(res, await supabase.rpc('list_result_sheets', {
+          p_member_id: me, p_group_id: b.groupId,
+          p_level: b.level ?? null, p_semester: b.semester ?? null, p_session: b.session ?? null,
+          p_limit: Math.min(Number(b.limit) || 200, 200),
+        }))
+      }
+
+      case 'sign-upload': {
+        if (!isUuid(b.groupId)) return fail(res, 400, 'Missing class')
+        const size = Number(b.sizeBytes)
+        if (!Number.isInteger(size) || size < 1 || size > MAX_BYTES) return fail(res, 400, 'File size is not allowed')
+        const { data, error } = await supabase.rpc('authorize_result_upload', {
+          p_member_id: me, p_group_id: b.groupId, p_level: b.level, p_semester: Number(b.semester),
+          p_session: b.session, p_size_bytes: size,
+        })
+        if (error) return fail(res, 500, 'Could not start the upload')
+        if (!data?.ok) return res.status(200).json(data)
+        const put = presignPut(data.object_key, size)
+        return res.status(200).json({
+          ok: true, sheetId: data.sheet_id, objectKey: data.object_key,
+          uploadUrl: put.url, uploadHeaders: put.headers, expiresInSeconds: 600,
+        })
+      }
+
+      case 'register': {
+        if (!isUuid(b.groupId) || !isUuid(b.sheetId) || typeof b.objectKey !== 'string') {
+          return fail(res, 400, 'Missing upload reference')
+        }
+        // Trust R2, not the browser: real size, and it must really be a PDF.
+        const obj = await inspectObject(b.objectKey)
+        if (!obj.exists) return fail(res, 400, 'The file did not arrive. Please try the upload again.')
+        if (!obj.isPdf || !obj.sizeBytes || obj.sizeBytes > MAX_BYTES) {
+          await deleteObject(b.objectKey)
+          return fail(res, 400, 'That file is not a valid PDF within the size limit.')
+        }
+        const { data, error } = await supabase.rpc('register_result_sheet', {
+          p_member_id: me, p_group_id: b.groupId, p_sheet_id: b.sheetId, p_object_key: b.objectKey,
+          p_title: b.title, p_course_code: b.courseCode ?? null, p_level: b.level,
+          p_semester: Number(b.semester), p_session_label: b.session, p_result_type: b.resultType ?? 'exam',
+          p_size_bytes: obj.sizeBytes, p_original_size_bytes: Number(b.originalSizeBytes) || null,
+          p_page_count: Number(b.pageCount) || null, p_content_hash: b.contentHash ?? null,
+          p_note: b.note ?? null, p_storage_provider: 'r2',
+        })
+        if (error) { await deleteObject(b.objectKey); return fail(res, 500, 'Could not save the result') }
+        if (!data?.ok) await deleteObject(b.objectKey)          // rejected (duplicate, rules): don't leave an orphan file
+        return res.status(200).json(data)
+      }
+
+      case 'sign-download': {
+        if (!isUuid(b.sheetId)) return fail(res, 400, 'Missing sheet')
+        const action = b.action === 'download' ? 'download' : 'view'
+        const { data, error } = await supabase.rpc('get_result_file_for_access', {
+          p_member_id: me, p_sheet_id: b.sheetId, p_action: action,
+        })
+        if (error) return fail(res, 500, 'Could not open the result')
+        if (!data?.ok) return res.status(200).json(data)
+        if (data.storage_provider !== 'r2') return fail(res, 500, 'Unsupported storage')
+        const name = `${data.title} ${data.level} ${data.session_label}`.replace(/\//g, '-')
+        const url = presignGet(data.object_key, { filename: name, attachment: action === 'download', expiresSeconds: 300 })
+        return res.status(200).json({
+          ok: true, url, expiresInSeconds: 300,
+          title: data.title, level: data.level, semester: data.semester, session: data.session_label,
+          watermark: { name: data.viewer_name, reg: data.viewer_reg },
+        })
+      }
+
+      case 'delete': {
+        if (!isUuid(b.sheetId)) return fail(res, 400, 'Missing sheet')
+        return respond(res, await supabase.rpc('delete_result_sheet', { p_member_id: me, p_sheet_id: b.sheetId }))
+      }
+
+      case 'grant-uploader':
+      case 'revoke-uploader': {
+        if (!isUuid(b.groupId) || !isUuid(b.targetMemberId)) return fail(res, 400, 'Missing details')
+        const fn = op === 'grant-uploader' ? 'grant_results_uploader' : 'revoke_results_uploader'
+        return respond(res, await supabase.rpc(fn, {
+          p_caller_member_id: me, p_group_id: b.groupId, p_member_id: b.targetMemberId,
+        }))
+      }
+
+      case 'list-uploaders': {
+        if (!isUuid(b.groupId)) return fail(res, 400, 'Missing class')
+        return respond(res, await supabase.rpc('list_results_uploaders', { p_caller_member_id: me, p_group_id: b.groupId }))
+      }
+
+      default:
+        return fail(res, 400, `Unknown results op: ${op}`)
+    }
+  } catch (err) {
+    console.error(`[results/${op}]`, err)
+    return fail(res, 500, 'Something went wrong. Please try again.')
+  }
+}
+
+function respond(res: any, r: { data: any; error: any }) {
+  if (r.error) { console.error('[results rpc]', r.error); return fail(res, 500, 'Request failed') }
+  return res.status(200).json(r.data)
+}
+
+/** Deletes files of sheets removed more than 7 days ago (claim_result_files_to_purge enforces the delay). */
+async function purge(supabase: any, res: any) {
+  const { data, error } = await supabase.rpc('claim_result_files_to_purge', { p_limit: 100 })
+  if (error) return fail(res, 500, 'Could not read purge queue')
+  const done: string[] = []
+  for (const row of (data as any[]) || []) {
+    try {
+      if (row.storage_provider === 'r2' && (await deleteObject(row.object_key))) done.push(row.id)
+    } catch (e) { console.error('[results/purge]', row.id, e) }
+  }
+  if (done.length) await supabase.rpc('mark_result_files_purged', { p_ids: done })
+  return res.status(200).json({ ok: true, purged: done.length })
+}
