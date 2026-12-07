@@ -2,13 +2,20 @@ import { ChevronRight, Download, Loader2 } from 'lucide-react';
 import type { ResultSheet } from '@/services/resultsService';
 import { formatPostedDate, formatResultBytes, formatResultType } from '@/utils/resultsFormat';
 import { useThemeTokens } from '@/hooks/useThemeTokens';
+import ResultsSheetActions from '@/components/results/ResultsSheetActions';
 
 interface ResultCardProps {
   sheet: ResultSheet;
   index?: number;
   downloading?: boolean;
+  canEdit?: boolean;
+  canRemove?: boolean;
+  canReport?: boolean;
   onOpen: () => void;
   onDownload?: () => void;
+  onEdit?: () => void;
+  onRemove?: () => void;
+  onReport?: () => void;
 }
 
 const TYPE_ACCENT: Record<ResultSheet['result_type'], 'primary' | 'mint' | 'blue' | 'purple' | 'amber'> = {
@@ -31,23 +38,28 @@ function splitTitle(sheet: ResultSheet) {
   return rest.length ? { code: code.trim(), name: rest.join('·').trim() } : { code: '', name: sheet.title };
 }
 
-export default function ResultCard({ sheet, index = 0, downloading, onOpen, onDownload }: ResultCardProps) {
+export default function ResultCard({
+  sheet, index = 0, downloading, canEdit, canRemove, canReport,
+  onOpen, onDownload, onEdit, onRemove, onReport,
+}: ResultCardProps) {
   const tk = useThemeTokens();
+  const cardSurface = tk.isLight ? '#FFFFFF' : '#1B100B';
+  const badgeSurface = tk.isLight ? '#FFF1E5' : '#44220F';
   const accent = tk[TYPE_ACCENT[sheet.result_type]];
   const { code, name } = splitTitle(sheet);
   const mine = sheet.is_mine;
 
   return (
     <div
-      className="results-rise group relative flex items-stretch overflow-hidden rounded-[22px]"
+      className="results-rise group relative flex items-stretch rounded-[22px]"
       style={{
-        background: tk.card,
+        background: cardSurface,
         border: `1px solid ${tk.cardBorder}`,
         boxShadow: tk.shadow,
         animationDelay: `${Math.min(index, 8) * 45}ms`,
       }}
     >
-      <span aria-hidden="true" className="w-1 shrink-0" style={{ background: accent, opacity: 0.9 }} />
+      <span aria-hidden="true" className="w-1 shrink-0 rounded-l-[22px]" style={{ background: accent, opacity: 0.9 }} />
       <button type="button" onClick={onOpen} className="flex min-h-[88px] min-w-0 flex-1 items-center gap-3.5 p-3.5 text-left transition-colors active:bg-black/5">
         {/* Mini sheet thumbnail */}
         <span
@@ -68,12 +80,12 @@ export default function ResultCard({ sheet, index = 0, downloading, onOpen, onDo
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             {code && (
-              <span className="shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-extrabold tracking-[.06em]" style={{ background: `color-mix(in srgb, ${accent} 16%, transparent)`, color: tk.isLight ? tk.text : accent }}>
+              <span className="shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-extrabold tracking-[.06em]" style={{ background: `color-mix(in srgb, ${accent} 16%, ${cardSurface})`, color: tk.isLight ? tk.text : accent }}>
                 {code}
               </span>
             )}
             <span className="truncate text-[11px] font-bold uppercase tracking-[.12em]" style={{ color: tk.textTer }}>{formatResultType(sheet.result_type)}</span>
-            {mine && <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: tk.primarySoft, color: tk.isLight ? '#B84400' : tk.primaryHi }}>You</span>}
+            {mine && <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: badgeSurface, color: tk.isLight ? '#9C3C00' : '#FFD2B4' }}>You</span>}
           </span>
           <span className="mt-1 block truncate text-[15.5px] font-semibold tracking-[-0.005em]" style={{ color: tk.text }}>{name}</span>
           <span className="mt-1 block truncate text-xs" style={{ color: tk.textSec }}>
@@ -83,6 +95,14 @@ export default function ResultCard({ sheet, index = 0, downloading, onOpen, onDo
         </span>
         {!onDownload && <ChevronRight className="shrink-0" size={18} style={{ color: tk.textTer }} />}
       </button>
+      <ResultsSheetActions
+        canEdit={canEdit}
+        canRemove={canRemove}
+        canReport={canReport}
+        onEdit={onEdit}
+        onRemove={onRemove}
+        onReport={onReport}
+      />
       {onDownload && (
         <button
           type="button"

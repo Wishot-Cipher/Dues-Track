@@ -40,7 +40,7 @@ interface NotificationRow {
 }
 
 function iconFor(type: string) {
-  if (type === 'results_posted') return FileText;
+  if (type === 'results_posted' || type === 'results_reported') return FileText;
   if (type.includes('approved') || type.includes('paid')) return CheckCircle;
   if (type.includes('rejected') || type.includes('failed')) return AlertCircle;
   if (type.includes('waived')) return DollarSign;

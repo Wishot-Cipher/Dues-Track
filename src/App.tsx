@@ -71,6 +71,7 @@ const ClaimSubmitPage = lazy(() => import('@/pages/ClaimSubmitPage'));
 const ResultsPage = lazy(() => import('@/pages/results/ResultsPage'));
 const ResultsUploadPage = lazy(() => import('@/pages/results/ResultsUploadPage'));
 const ResultViewerPage = lazy(() => import('@/pages/results/ResultViewerPage'));
+const ResultsReportsPage = lazy(() => import('@/pages/results/ResultsReportsPage'));
 const ClaimDecisionPage = lazy(() => import('@/pages/ClaimDecisionPage'));
 const PlatformConsole = lazy(() => import('@/pages/PlatformConsole'));
 
@@ -276,6 +277,7 @@ function App() {
                       <Route path="tickets" element={<OrgProtectedRoute><MyTicketsPage /></OrgProtectedRoute>} />
                       <Route path="results" element={<OrgProtectedRoute><ResultsPage /></OrgProtectedRoute>} />
                       <Route path="results/upload" element={<OrgProtectedRoute><ResultsUploadPage /></OrgProtectedRoute>} />
+                      <Route path="results/reports" element={<OrgProtectedRoute><ResultsReportsPage /></OrgProtectedRoute>} />
                       <Route path="results/:sheetId" element={<OrgProtectedRoute><ResultViewerPage /></OrgProtectedRoute>} />
                       {/* Default Pay flow — clean Paystack-first MakePaymentPage. */}
                       <Route path="payment/:id" element={<OrgProtectedRoute><MakePaymentPage /></OrgProtectedRoute>} />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown, Download, FileText, HardDrive, Layers, Loader2, Lock, RefreshCw } from 'lucide-react';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useAppNav } from '@/hooks/useAppNav';
 import { useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
 import { useActiveRole } from '@/hooks/useActiveRole';
@@ -15,6 +16,9 @@ import {
 import { resultsErrorMessage } from '@/utils/resultsErrors';
 import PeriodPicker from '@/components/results/PeriodPicker';
 import ResultCard from '@/components/results/ResultCard';
+import ResultsEditDialog from '@/components/results/ResultsEditDialog';
+import ResultsReportDialog from '@/components/results/ResultsReportDialog';
+import ResultsSheetActions from '@/components/results/ResultsSheetActions';
 import ResultsBackdrop from '@/components/results/ResultsBackdrop';
 import ResultsEmpty from '@/components/results/ResultsEmpty';
 import ResultsSkeleton from '@/components/results/ResultsSkeleton';
@@ -42,6 +46,10 @@ function requestedPeriod() {
 
 export default function ResultsPage() {
   const tk = useThemeTokens();
+  const surface = tk.isLight ? '#FFFFFF' : '#1B100B';
+  const controlSurface = tk.isLight ? '#F6F1EA' : '#2A1B14';
+  const accentSurface = tk.isLight ? '#FFF1E5' : '#44220F';
+  const successSurface = tk.isLight ? '#E7F7EF' : '#123528';
   const { go } = useAppNav();
   const toast = useToast();
   const { user, organization, group } = useMultiTenantAuth();
@@ -62,6 +70,10 @@ export default function ResultsPage() {
   const [loadErrorMessage, setLoadErrorMessage] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [editSheet, setEditSheet] = useState<ResultSheet | null>(null);
+  const [reportSheet, setReportSheet] = useState<ResultSheet | null>(null);
+  const [removeSheet, setRemoveSheet] = useState<ResultSheet | null>(null);
+  const [removing, setRemoving] = useState(false);
   const lastContextGroupId = useRef<string | null>(null);
 
   const loadContext = useCallback(async () => {
@@ -171,6 +183,26 @@ export default function ResultsPage() {
     }
   };
 
+  const canEditSheet = (sheet: ResultSheet) => Boolean(
+    (sheet.is_mine && context?.access.can_upload)
+    || context?.access.can_manage
+    || context?.access.can_moderate,
+  );
+  const remove = async () => {
+    if (!removeSheet) return;
+    setRemoving(true);
+    try {
+      await resultsService.delete(removeSheet.id);
+      toast.success('Result sheet removed. It can be recovered for 7 days.');
+      setRemoveSheet(null);
+      await Promise.all([loadSheets(), loadContext()]);
+    } catch (error) {
+      toast.error(resultsErrorMessage(error, 'Could not remove this result.'));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   if (loadingContext) return <ResultsSkeleton />;
   if (denied) {
     return (
@@ -188,7 +220,7 @@ export default function ResultsPage() {
         <ResultsBackdrop />
         <div className="relative">
           <ResultsEmpty title="Couldn't load results" description={loadErrorMessage || 'Check your connection and try again.'} />
-          <button type="button" onClick={() => void loadContext()} className="mx-auto mt-4 flex h-11 items-center gap-2 rounded-xl px-4 font-semibold" style={{ background: tk.card, color: tk.text, border: `1px solid ${tk.cardBorder}` }}>
+          <button type="button" onClick={() => void loadContext()} className="mx-auto mt-4 flex h-11 items-center gap-2 rounded-xl px-4 font-semibold" style={{ background: surface, color: tk.text, border: `1px solid ${tk.cardBorder}` }}>
             <RefreshCw size={16} /> Retry
           </button>
         </div>
@@ -221,7 +253,7 @@ export default function ResultsPage() {
           <div className="flex shrink-0 flex-col items-end gap-2">
             <span
               className="flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold"
-              style={{ color: mintText, background: `color-mix(in srgb, ${tk.mint} 10%, transparent)`, border: `1px solid color-mix(in srgb, ${tk.mint} 35%, transparent)` }}
+              style={{ color: mintText, background: successSurface, border: `1px solid ${tk.mint}` }}
             >
               <Lock size={12} /> Class only
             </span>
@@ -234,12 +266,12 @@ export default function ResultsPage() {
             type="button"
             onClick={() => setPickerOpen(true)}
             className="flex h-11 min-w-0 items-center gap-2 rounded-2xl px-3.5 text-sm font-bold transition-transform active:scale-[0.98]"
-            style={{ background: tk.primarySoft, border: `1px solid ${tk.primaryRing}`, color: warmText }}
+            style={{ background: accentSurface, border: `1px solid ${tk.primaryRing}`, color: warmText }}
           >
             <span className="truncate">{selected.level || 'Level'} · {selected.session || 'Session'}</span>
             <ChevronDown size={16} className="shrink-0" />
           </button>
-          <div className="grid h-11 flex-1 grid-cols-2 gap-[3px] rounded-2xl p-[3px]" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+          <div className="grid h-11 flex-1 grid-cols-2 gap-[3px] rounded-2xl p-[3px]" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }}>
             {[1, 2].map((semester) => {
               const active = selected.semester === semester;
               return (
@@ -270,7 +302,7 @@ export default function ResultsPage() {
               { icon: <Layers size={14} />, value: String(totalPages || '–'), label: 'Pages', color: tk.isLight ? '#1D5FD6' : tk.blue },
               { icon: <HardDrive size={14} />, value: formatResultBytes(totalBytes), label: 'Total', color: mintText },
             ].map((stat) => (
-              <div key={stat.label} className="rounded-2xl px-3 py-2.5" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+              <div key={stat.label} className="rounded-2xl px-3 py-2.5" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }}>
                 <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[.14em]" style={{ color: stat.color }}>{stat.icon}{stat.label}</span>
                 <span className="mt-1 block text-[19px] font-bold tracking-[-0.01em]" style={{ color: tk.text }}>{stat.value}</span>
               </div>
@@ -305,17 +337,17 @@ export default function ResultsPage() {
 
         {/* Content */}
         {loadError ? (
-          <section className="rounded-[22px] p-6 text-center" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+          <section className="rounded-[22px] p-6 text-center" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }}>
             <p className="font-bold" style={{ color: tk.text }}>Couldn't load results</p>
             <p className="mt-1 text-sm" style={{ color: tk.textSec }}>{loadErrorMessage || 'Check your connection and try again.'}</p>
-            <button type="button" onClick={() => void loadSheets()} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl px-4 font-semibold" style={{ background: tk.primarySoft, color: tk.primary }}>
+            <button type="button" onClick={() => void loadSheets()} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl px-4 font-semibold" style={{ background: accentSurface, color: warmText }}>
               <RefreshCw size={15} /> Retry
             </button>
           </section>
         ) : loadingSheets ? (
           <div className="space-y-3">
-            <div className="h-[196px] animate-pulse rounded-[26px]" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }} />
-            {[0, 1].map((item) => <div key={item} className="h-[88px] animate-pulse rounded-[22px]" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }} />)}
+            <div className="h-[196px] animate-pulse rounded-[26px]" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }} />
+            {[0, 1].map((item) => <div key={item} className="h-[88px] animate-pulse rounded-[22px]" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }} />)}
           </div>
         ) : sheets.length === 0 ? (
           <ResultsEmpty
@@ -328,21 +360,35 @@ export default function ResultsPage() {
           <>
             {latest && (
               <section
-                className="results-rise relative overflow-hidden rounded-[26px] p-[18px]"
+                className="results-rise relative rounded-[26px] p-[18px]"
                 style={{
                   animationDelay: '120ms',
-                  background: `linear-gradient(135deg, color-mix(in srgb, ${tk.primary} 22%, transparent), color-mix(in srgb, ${tk.mint} 6%, transparent))`,
-                  border: `1px solid color-mix(in srgb, ${tk.primary} 30%, transparent)`,
+                  background: tk.isLight
+                    ? 'linear-gradient(135deg, #FFF1E5 0%, #F7F1EA 100%)'
+                    : 'linear-gradient(135deg, #32180D 0%, #1B100B 100%)',
+                  border: `1px solid ${tk.primaryRing}`,
                   boxShadow: '0 16px 44px -16px rgba(255,104,3,.45)',
                 }}
               >
-                <FileText aria-hidden="true" size={150} strokeWidth={1} className="absolute -bottom-6 -right-5 rotate-[10deg]" style={{ color: tk.primary, opacity: 0.1 }} />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px]">
+                  <FileText size={150} strokeWidth={1} className="absolute -bottom-6 -right-5 rotate-[10deg]" style={{ color: tk.primary, opacity: 0.1 }} />
+                </div>
                 <div className="relative flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-[.14em]" style={{ background: tk.primary, color: '#0F0703' }}>
                     {isNew && <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: '#0F0703' }} />}
                     {isNew ? 'New' : 'Latest'}
                   </span>
-                  <span className="text-xs font-medium" style={{ color: tk.textSec }}>{formatPostedDate(latest.posted_at)}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium" style={{ color: tk.textSec }}>{formatPostedDate(latest.posted_at)}</span>
+                    <ResultsSheetActions
+                      canEdit={canEditSheet(latest)}
+                      canRemove={canEditSheet(latest)}
+                      canReport={!latest.is_mine}
+                      onEdit={() => setEditSheet(latest)}
+                      onRemove={() => setRemoveSheet(latest)}
+                      onReport={() => setReportSheet(latest)}
+                    />
+                  </div>
                 </div>
                 {latestCode && (
                   <p className="relative mt-4 text-[13px] font-extrabold tracking-[.12em]" style={{ color: warmText }}>{latestCode}</p>
@@ -360,7 +406,7 @@ export default function ResultsPage() {
                   <button type="button" onClick={() => openSheet(latest.id)} className="flex h-[50px] flex-1 items-center justify-center gap-2 rounded-2xl font-bold transition-transform active:scale-[0.98]" style={{ background: tk.gradOrange, color: '#0F0703', boxShadow: '0 12px 26px -10px rgba(255,104,3,.8)' }}>
                     Open sheet <ArrowUpRight size={17} />
                   </button>
-                  <button type="button" disabled={downloadingId === latest.id} onClick={() => void download(latest)} aria-label="Download latest result" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl disabled:opacity-60" style={{ color: tk.text, background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+                  <button type="button" disabled={downloadingId === latest.id} onClick={() => void download(latest)} aria-label="Download latest result" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-2xl disabled:opacity-60" style={{ color: tk.text, background: surface, border: `1px solid ${tk.cardBorder}` }}>
                     {downloadingId === latest.id ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
                   </button>
                 </div>
@@ -378,8 +424,14 @@ export default function ResultsPage() {
                     sheet={sheet}
                     index={index}
                     downloading={downloadingId === sheet.id}
+                    canEdit={canEditSheet(sheet)}
+                    canRemove={canEditSheet(sheet)}
+                    canReport={!sheet.is_mine}
                     onOpen={() => openSheet(sheet.id)}
                     onDownload={() => void download(sheet)}
+                    onEdit={() => setEditSheet(sheet)}
+                    onRemove={() => setRemoveSheet(sheet)}
+                    onReport={() => setReportSheet(sheet)}
                   />
                 ))}
               </section>
@@ -389,7 +441,7 @@ export default function ResultsPage() {
 
         {/* Earlier levels */}
         {earlierLevels.length > 0 && (
-          <section className="rounded-[22px] p-4" style={{ border: `1px dashed ${tk.cardBorder}`, background: tk.overlay }}>
+          <section className="rounded-[22px] p-4" style={{ border: `1px dashed ${tk.cardBorder}`, background: controlSurface }}>
             <p className="text-[10.5px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Earlier levels</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {earlierLevels.map((level) => (
@@ -398,7 +450,7 @@ export default function ResultsPage() {
                   key={level}
                   onClick={() => jumpToLevel(level)}
                   className="h-9 rounded-full px-4 text-[13px] font-bold transition-transform active:scale-95"
-                  style={{ background: tk.card, color: tk.text, border: `1px solid ${tk.cardBorder}` }}
+                  style={{ background: surface, color: tk.text, border: `1px solid ${tk.cardBorder}` }}
                 >
                   {level}
                 </button>
@@ -412,7 +464,7 @@ export default function ResultsPage() {
 
         {/* Storage (rep/exec only) */}
         {context.access.can_manage && context.storage.quota_bytes > 0 && (
-          <section className="rounded-2xl px-4 py-3" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+          <section className="rounded-2xl px-4 py-3" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }}>
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold" style={{ color: tk.textSec }}>Class storage</span>
               <span style={{ color: quotaRatio > 0.9 ? tk.danger : tk.textSec }}>
@@ -423,6 +475,17 @@ export default function ResultsPage() {
               <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, Math.round(quotaRatio * 100)))}%`, background: quotaRatio > 0.9 ? tk.danger : tk.mint }} />
             </div>
           </section>
+        )}
+
+        {(context.access.can_manage || context.access.can_moderate) && (
+          <button
+            type="button"
+            onClick={() => go(`/results/reports?group=${encodeURIComponent(groupId || context.group.id)}`)}
+            className="flex min-h-11 w-full items-center justify-center rounded-xl text-sm font-semibold"
+            style={{ color: tk.isLight ? '#9C3C00' : '#FFD2B4', background: tk.isLight ? '#FFF1E5' : '#44220F', border: `1px solid ${tk.primaryRing}` }}
+          >
+            Review reported results
+          </button>
         )}
 
         {pickerOpen && (
@@ -436,6 +499,28 @@ export default function ResultsPage() {
           />
         )}
       </div>
+      {editSheet && (
+        <ResultsEditDialog
+          sheet={editSheet}
+          levels={context.levels}
+          onClose={() => setEditSheet(null)}
+          onSaved={() => {
+            setEditSheet(null);
+            void Promise.all([loadSheets(), loadContext()]);
+          }}
+        />
+      )}
+      {reportSheet && <ResultsReportDialog sheet={reportSheet} onClose={() => setReportSheet(null)} />}
+      <ConfirmDialog
+        isOpen={Boolean(removeSheet)}
+        onClose={() => { if (!removing) setRemoveSheet(null); }}
+        onConfirm={() => { void remove(); }}
+        title="Remove this result?"
+        message="Your class loses access immediately. It can be recovered for 7 days."
+        type="warning"
+        confirmText="Remove result"
+        busy={removing}
+      />
     </div>
   );
 }

@@ -63,6 +63,23 @@ export interface ResultSheet {
   is_mine: boolean;
 }
 
+export type ResultReportCategory = 'incorrect_results' | 'inappropriate_content';
+
+export interface ResultReport {
+  id: string;
+  sheet_id: string;
+  sheet_title: string;
+  level: string;
+  semester: number;
+  session_label: string;
+  category: ResultReportCategory;
+  details: string;
+  status: 'open';
+  created_at: string;
+  reporter_name: string | null;
+  sheet_removed: boolean;
+}
+
 interface ApiResponse {
   ok?: boolean;
   error?: string;
@@ -172,6 +189,48 @@ export const resultsService = {
   },
   delete(sheetId: string) {
     return request<{ ok: true }>('delete', { sheetId });
+  },
+  signReplacement(sheetId: string) {
+    return request<{
+      ok: true;
+      uploadId: string;
+      objectKey: string;
+      uploadUrl: string;
+      uploadHeaders: Record<string, string>;
+      expiresInSeconds: number;
+    }>('sign-replacement', { sheetId });
+  },
+  discardReplacement(sheetId: string, uploadId: string) {
+    return request<{ ok: true }>('discard-replacement', { sheetId, uploadId });
+  },
+  updateSheet(input: {
+    sheetId: string;
+    title: string;
+    courseCode: string | null;
+    level: string;
+    semester: number;
+    session: string;
+    resultType: ResultSheet['result_type'];
+    note: string | null;
+    uploadId?: string;
+    originalSizeBytes?: number;
+    pageCount?: number;
+    contentHash?: string;
+  }) {
+    return request<{ ok: true; cleanupPending?: boolean }>('update-sheet', input);
+  },
+  report(input: {
+    sheetId: string;
+    category: ResultReportCategory;
+    details: string;
+  }) {
+    return request<{ ok: true; report_id: string }>('report', input);
+  },
+  listReports(groupId: string) {
+    return request<{ ok: true; reports: ResultReport[] }>('list-reports', { groupId });
+  },
+  resolveReport(reportId: string, resolution: 'resolved' | 'dismissed') {
+    return request<{ ok: true }>('resolve-report', { reportId, resolution });
   },
 };
 

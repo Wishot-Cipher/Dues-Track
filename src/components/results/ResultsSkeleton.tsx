@@ -2,7 +2,7 @@ import { useThemeTokens } from '@/hooks/useThemeTokens';
 
 export default function ResultsSkeleton() {
   const tk = useThemeTokens();
-  const block = { background: tk.card, border: `1px solid ${tk.cardBorder}` };
+  const block = { background: tk.isLight ? '#FFFFFF' : '#1B100B', border: `1px solid ${tk.cardBorder}` };
   return (
     <div className="mx-auto w-full max-w-[640px] space-y-4 px-[18px] pb-8 pt-[18px]" aria-busy="true" aria-label="Loading results">
       <div className="space-y-2">

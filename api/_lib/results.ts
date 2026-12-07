@@ -14,6 +14,8 @@
  *   register           -> checks the file in R2, then register_result_sheet
  *   sign-download      -> get_result_file_for_access + signed GET link (view | download)
  *   delete             -> delete_result_sheet (soft delete; file purged later)
+ *   sign-replacement / update-sheet -> replace a sheet file or edit its metadata
+ *   report / list-reports / resolve-report -> report handling for class and org admins
  *   grant-uploader / revoke-uploader / list-uploaders
  *   purge              -> cron only (Authorization: Bearer CRON_SECRET)
  */
@@ -21,6 +23,7 @@
 import { verifyMember } from './auth.js'
 import { verifyMemberToken } from './jwt.js'
 import { presignPut, presignGet, inspectObject, deleteObject } from './r2.js'
+import { randomUUID } from 'node:crypto'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
@@ -134,6 +137,126 @@ export async function handleResults(supabase: any, req: any, res: any) {
         return respond(res, await supabase.rpc('delete_result_sheet', { p_member_id: me, p_sheet_id: b.sheetId }))
       }
 
+      case 'sign-replacement': {
+        if (!isUuid(b.sheetId)) return fail(res, 400, 'Missing sheet')
+        const uploadId = randomUUID()
+        const { data, error } = await supabase.rpc('authorize_result_sheet_replacement', {
+          p_member_id: me, p_sheet_id: b.sheetId, p_upload_id: uploadId,
+        })
+        if (error) return fail(res, 500, 'Could not start the replacement upload')
+        if (!data?.ok) return res.status(200).json(data)
+        const put = presignPut(data.object_key)
+        return res.status(200).json({
+          ok: true, uploadId, objectKey: data.object_key,
+          uploadUrl: put.url, uploadHeaders: put.headers, expiresInSeconds: 600,
+        })
+      }
+
+      case 'discard-replacement': {
+        if (!isUuid(b.sheetId) || !isUuid(b.uploadId)) return fail(res, 400, 'Missing replacement upload reference')
+        const { data, error } = await supabase.rpc('discard_result_sheet_replacement', {
+          p_member_id: me, p_sheet_id: b.sheetId, p_upload_id: b.uploadId,
+        })
+        if (error) return fail(res, 500, 'Could not verify the replacement upload')
+        if (!data?.ok) return res.status(200).json(data)
+        if (!(await deleteObject(data.object_key))) return fail(res, 500, 'Could not clean up the temporary replacement file')
+        const completed = await supabase.rpc('complete_result_sheet_replacement_discard', {
+          p_member_id: me, p_sheet_id: b.sheetId, p_upload_id: b.uploadId,
+        })
+        if (completed.error || !completed.data?.ok) return fail(res, 500, 'Could not finish cleaning up the replacement upload')
+        return res.status(200).json({ ok: true })
+      }
+
+      case 'update-sheet': {
+        if (!isUuid(b.sheetId)) return fail(res, 400, 'Missing sheet')
+        const uploadId = b.uploadId == null ? null : isUuid(b.uploadId) ? b.uploadId : undefined
+        if (uploadId === undefined) return fail(res, 400, 'Invalid replacement upload reference')
+        let objectKey: string | null = null
+        let sizeBytes: number | null = null
+        if (uploadId) {
+          const authorization = await supabase.rpc('get_result_sheet_replacement', {
+            p_member_id: me, p_sheet_id: b.sheetId, p_upload_id: uploadId,
+          })
+          if (authorization.error) return fail(res, 500, 'Could not verify the replacement upload')
+          if (!authorization.data?.ok) return res.status(200).json(authorization.data)
+          objectKey = authorization.data.object_key
+          let obj
+          try {
+            obj = await inspectObject(objectKey)
+          } catch (inspectionError) {
+            await cleanupReplacement(supabase, me, b.sheetId, uploadId)
+            throw inspectionError
+          }
+          if (!obj.exists) {
+            await cleanupReplacement(supabase, me, b.sheetId, uploadId)
+            return fail(res, 400, 'The replacement file did not arrive. Please try the upload again.')
+          }
+          if (!obj.isPdf || !obj.sizeBytes || obj.sizeBytes > MAX_BYTES) {
+            await cleanupReplacement(supabase, me, b.sheetId, uploadId)
+            return fail(res, 400, 'The replacement is not a valid PDF within the size limit.')
+          }
+          sizeBytes = obj.sizeBytes
+        }
+
+        const { data, error } = await supabase.rpc('update_result_sheet', {
+          p_member_id: me,
+          p_sheet_id: b.sheetId,
+          p_title: b.title,
+          p_course_code: b.courseCode ?? null,
+          p_level: b.level,
+          p_semester: Number(b.semester),
+          p_session_label: b.session,
+          p_result_type: b.resultType,
+          p_note: b.note ?? null,
+          p_upload_id: uploadId,
+          p_size_bytes: sizeBytes,
+          p_original_size_bytes: uploadId ? Number(b.originalSizeBytes) : null,
+          p_page_count: uploadId ? Number(b.pageCount) : null,
+          p_content_hash: uploadId ? b.contentHash : null,
+        })
+        if (error) {
+          if (uploadId) await cleanupReplacement(supabase, me, b.sheetId, uploadId)
+          console.error('[results/update-sheet]', error)
+          return fail(res, 500, 'Could not save the result changes')
+        }
+        if (!data?.ok) {
+          if (uploadId) await cleanupReplacement(supabase, me, b.sheetId, uploadId)
+          return res.status(200).json(data)
+        }
+        let cleanupPending = false
+        if (typeof data.old_object_key === 'string') {
+          try {
+            cleanupPending = !(await deleteObject(data.old_object_key))
+          } catch (cleanupError) {
+            console.error('[results/update-sheet] Old file cleanup failed', cleanupError)
+            cleanupPending = true
+          }
+        }
+        return res.status(200).json({ ok: true, cleanupPending })
+      }
+
+      case 'report': {
+        if (!isUuid(b.sheetId)) return fail(res, 400, 'Missing sheet')
+        return respond(res, await supabase.rpc('create_result_sheet_report', {
+          p_member_id: me, p_sheet_id: b.sheetId, p_category: b.category,
+          p_details: typeof b.details === 'string' ? b.details : '',
+        }))
+      }
+
+      case 'list-reports': {
+        if (!isUuid(b.groupId)) return fail(res, 400, 'Missing class')
+        return respond(res, await supabase.rpc('list_result_sheet_reports', {
+          p_member_id: me, p_group_id: b.groupId,
+        }))
+      }
+
+      case 'resolve-report': {
+        if (!isUuid(b.reportId)) return fail(res, 400, 'Missing report')
+        return respond(res, await supabase.rpc('resolve_result_sheet_report', {
+          p_member_id: me, p_report_id: b.reportId, p_resolution: b.resolution,
+        }))
+      }
+
       case 'grant-uploader':
       case 'revoke-uploader': {
         if (!isUuid(b.groupId) || !isUuid(b.targetMemberId)) return fail(res, 400, 'Missing details')
@@ -173,5 +296,30 @@ async function purge(supabase: any, res: any) {
     } catch (e) { console.error('[results/purge]', row.id, e) }
   }
   if (done.length) await supabase.rpc('mark_result_files_purged', { p_ids: done })
-  return res.status(200).json({ ok: true, purged: done.length })
+  const { data: expired, error: expiredError } = await supabase.rpc('claim_expired_result_replacements', { p_limit: 100 })
+  if (expiredError) return fail(res, 500, 'Could not read expired replacement uploads')
+  const replacementsDone: string[] = []
+  for (const row of (expired as any[]) || []) {
+    try {
+      if (await deleteObject(row.object_key)) replacementsDone.push(row.upload_id)
+    } catch (e) { console.error('[results/replacement-purge]', row.upload_id, e) }
+  }
+  if (replacementsDone.length) {
+    const { error: markError } = await supabase.rpc('mark_result_replacements_purged', { p_upload_ids: replacementsDone })
+    if (markError) console.error('[results/replacement-purge] Could not mark cleaned uploads', markError)
+  }
+  return res.status(200).json({ ok: true, purged: done.length, expiredReplacementsPurged: replacementsDone.length })
+}
+
+async function cleanupReplacement(supabase: any, memberId: string, sheetId: string, uploadId: string) {
+  const { data, error } = await supabase.rpc('discard_result_sheet_replacement', {
+    p_member_id: memberId, p_sheet_id: sheetId, p_upload_id: uploadId,
+  })
+  if (error) throw error
+  if (!data?.ok) throw new Error(data?.error || 'Could not verify the temporary replacement file')
+  if (!(await deleteObject(data.object_key))) throw new Error('Could not clean up the temporary replacement file')
+  const completed = await supabase.rpc('complete_result_sheet_replacement_discard', {
+    p_member_id: memberId, p_sheet_id: sheetId, p_upload_id: uploadId,
+  })
+  if (completed.error || !completed.data?.ok) throw new Error('Could not finish cleaning up the temporary replacement file')
 }

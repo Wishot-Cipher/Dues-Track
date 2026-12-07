@@ -17,6 +17,9 @@ export default function PeriodPicker({
   context, selectedLevel, selectedSession, selectedSemester, onSelect, onClose,
 }: PeriodPickerProps) {
   const tk = useThemeTokens();
+  const surface = tk.isLight ? '#FFFFFF' : '#1B100B';
+  const controlSurface = tk.isLight ? '#F6F1EA' : '#2A1B14';
+  const accentSurface = tk.isLight ? '#FFF1E5' : '#44220F';
   const grouped = context.periods.reduce<Record<string, ResultsContext['periods']>>((result, period) => {
     (result[period.level] ??= []).push(period);
     return result;
@@ -51,7 +54,7 @@ export default function PeriodPicker({
               <p className="text-[11px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Results periods</p>
               <h2 className="mt-1 text-lg font-bold">Choose a level and session</h2>
             </div>
-            <button type="button" onClick={onClose} aria-label="Close periods" className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: tk.overlay }}>
+            <button type="button" onClick={onClose} aria-label="Close periods" className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: controlSurface }}>
               <X size={18} />
             </button>
           </header>
@@ -76,7 +79,7 @@ export default function PeriodPicker({
                       })}
                       className="flex min-h-12 w-full items-center justify-between rounded-2xl px-4 text-left"
                       style={{
-                        background: selected ? tk.primarySoft : tk.card,
+                        background: selected ? accentSurface : surface,
                         border: `1px solid ${selected ? tk.primaryRing : tk.cardBorder}`,
                       }}
                     >

@@ -2,7 +2,8 @@ import { getPdfJs } from '@/utils/pdfjs';
 
 const MAX_PAGES = 20;
 const MAX_BYTES = 10 * 1024 * 1024;
-const COMPRESSION_TARGET = 3 * 1024 * 1024;
+const COMPRESSION_TARGET = 8 * 1024 * 1024;
+const SOURCE_MAX_SIDE = 3000;
 
 export interface CompressionProgress {
   page: number;
@@ -35,78 +36,79 @@ function createCanvas(width: number, height: number) {
   return canvas;
 }
 
-async function loadSourceCanvases(
+async function loadSourcePages(
   files: File[],
   onProgress: (progress: CompressionProgress) => void,
   signal?: AbortSignal,
 ) {
-  const canvases: HTMLCanvasElement[] = [];
-  const total = files.reduce((count, file) => count + (file.type === 'application/pdf' ? 0 : 1), 0);
+  const pages: Blob[] = [];
 
-  try {
-    for (const file of files) {
-      assertNotAborted(signal);
-      if (file.type === 'application/pdf') {
-        const pdfjs = await getPdfJs();
-        const pdfDocument = await pdfjs.getDocument({
-          data: await file.arrayBuffer(),
-          isEvalSupported: false,
-        }).promise;
-        if (canvases.length + pdfDocument.numPages > MAX_PAGES) {
-          await pdfDocument.destroy();
-          throw new ResultsCompressionError('Up to 20 pages per sheet.');
-        }
-        try {
-          for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
-            assertNotAborted(signal);
-            const page = await pdfDocument.getPage(pageNumber);
-            const base = page.getViewport({ scale: 1 });
-            const scale = Math.min(1, 1600 / Math.max(base.width, base.height));
-            const viewport = page.getViewport({ scale });
-            const canvas = createCanvas(viewport.width, viewport.height);
-            const context = canvas.getContext('2d');
-            if (!context) throw new ResultsCompressionError('Could not prepare this PDF page.');
-            await page.render({ canvas, canvasContext: context, viewport }).promise;
-            canvases.push(canvas);
-            page.cleanup();
-            onProgress({ page: canvases.length, total: Math.max(total, canvases.length) });
-          }
-        } finally {
-          await pdfDocument.destroy();
-        }
-        continue;
-      }
-
-      if (!file.type.startsWith('image/')) {
-        throw new ResultsCompressionError('Choose photos or a PDF file.');
-      }
-      if (canvases.length >= MAX_PAGES) {
+  for (const file of files) {
+    assertNotAborted(signal);
+    if (file.type === 'application/pdf') {
+      const pdfjs = await getPdfJs();
+      const pdfDocument = await pdfjs.getDocument({
+        data: await file.arrayBuffer(),
+        isEvalSupported: false,
+      }).promise;
+      if (pages.length + pdfDocument.numPages > MAX_PAGES) {
+        await pdfDocument.destroy();
         throw new ResultsCompressionError('Up to 20 pages per sheet.');
       }
-      const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-      const canvas = createCanvas(bitmap.width * scale, bitmap.height * scale);
-      const context = canvas.getContext('2d');
-      if (!context) {
-        bitmap.close();
-        throw new ResultsCompressionError('Could not prepare this photo.');
+      try {
+        for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+          assertNotAborted(signal);
+          const page = await pdfDocument.getPage(pageNumber);
+          const base = page.getViewport({ scale: 1 });
+          const scale = Math.min(4, SOURCE_MAX_SIDE / Math.max(base.width, base.height));
+          const viewport = page.getViewport({ scale });
+          const canvas = createCanvas(viewport.width, viewport.height);
+          const context = canvas.getContext('2d');
+          if (!context) throw new ResultsCompressionError('Could not prepare this PDF page.');
+          try {
+            await page.render({ canvas, canvasContext: context, viewport }).promise;
+            pages.push(await canvasToJpeg(canvas, SOURCE_MAX_SIDE, 0.94));
+          } finally {
+            canvas.width = 0;
+            canvas.height = 0;
+            page.cleanup();
+          }
+          onProgress({ page: pages.length, total: pages.length + pdfDocument.numPages - pageNumber });
+        }
+      } finally {
+        await pdfDocument.destroy();
       }
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      canvases.push(canvas);
-      onProgress({ page: canvases.length, total: Math.max(total, canvases.length) });
+      continue;
     }
 
-    if (canvases.length === 0) throw new ResultsCompressionError('Choose at least one photo or PDF.');
-    if (canvases.length > MAX_PAGES) throw new ResultsCompressionError('Up to 20 pages per sheet.');
-    return canvases;
-  } catch (error) {
-    canvases.forEach((canvas) => {
+    if (!file.type.startsWith('image/')) {
+      throw new ResultsCompressionError('Choose photos or a PDF file.');
+    }
+    if (pages.length >= MAX_PAGES) {
+      throw new ResultsCompressionError('Up to 20 pages per sheet.');
+    }
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, SOURCE_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = createCanvas(bitmap.width * scale, bitmap.height * scale);
+    const context = canvas.getContext('2d');
+    if (!context) {
+      bitmap.close();
+      throw new ResultsCompressionError('Could not prepare this photo.');
+    }
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    try {
+      pages.push(await canvasToJpeg(canvas, SOURCE_MAX_SIDE, 0.94));
+    } finally {
       canvas.width = 0;
       canvas.height = 0;
-    });
-    throw error;
+    }
+    onProgress({ page: pages.length, total: Math.max(files.length, pages.length) });
   }
+
+  if (pages.length === 0) throw new ResultsCompressionError('Choose at least one photo or PDF.');
+  if (pages.length > MAX_PAGES) throw new ResultsCompressionError('Up to 20 pages per sheet.');
+  return pages;
 }
 
 function canvasToJpeg(canvas: HTMLCanvasElement, maxSide: number, quality: number): Promise<Blob> {
@@ -114,7 +116,6 @@ function canvasToJpeg(canvas: HTMLCanvasElement, maxSide: number, quality: numbe
   const output = createCanvas(canvas.width * scale, canvas.height * scale);
   const context = output.getContext('2d');
   if (!context) return Promise.reject(new ResultsCompressionError('Could not compress this page.'));
-  context.filter = 'grayscale(100%) contrast(1.05)';
   context.drawImage(canvas, 0, 0, output.width, output.height);
   return new Promise((resolve, reject) => {
     output.toBlob((blob) => {
@@ -124,6 +125,25 @@ function canvasToJpeg(canvas: HTMLCanvasElement, maxSide: number, quality: numbe
       else reject(new ResultsCompressionError('Could not compress this page.'));
     }, 'image/jpeg', quality);
   });
+}
+
+async function recompressPage(page: Blob, maxSide: number, quality: number): Promise<Blob> {
+  const bitmap = await createImageBitmap(page);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = createCanvas(bitmap.width * scale, bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) {
+    bitmap.close();
+    throw new ResultsCompressionError('Could not compress this page.');
+  }
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  try {
+    return await canvasToJpeg(canvas, maxSide, quality);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 async function createPdf(pageImages: Blob[]): Promise<Blob> {
@@ -181,40 +201,67 @@ export async function compressResultFiles(
 ): Promise<CompressedResults> {
   if (files.length === 0) throw new ResultsCompressionError('Choose at least one photo or PDF.');
   const originalBytes = files.reduce((sum, file) => sum + file.size, 0);
-  const sources = await loadSourceCanvases(files, onProgress, signal);
-
-  try {
-    for (const attempt of [
-      { quality: 0.65, maxSide: 1600 },
-      { quality: 0.5, maxSide: 1400 },
-      { quality: 0.4, maxSide: 1200 },
-    ]) {
-      assertNotAborted(signal);
-      const pages: Blob[] = [];
-      for (const [index, source] of sources.entries()) {
-        assertNotAborted(signal);
-        pages.push(await canvasToJpeg(source, attempt.maxSide, attempt.quality));
-        onProgress({ page: index + 1, total: sources.length });
+  if (files.length === 1 && files[0].type === 'application/pdf' && files[0].size <= MAX_BYTES) {
+    assertNotAborted(signal);
+    const data = await files[0].arrayBuffer();
+    const pdfjs = await getPdfJs();
+    const pdfDocument = await pdfjs.getDocument({ data: data.slice(0), isEvalSupported: false }).promise;
+    try {
+      if (pdfDocument.numPages < 1) {
+        throw new ResultsCompressionError('This PDF does not contain any pages.');
       }
-      const pdf = await createPdf(pages);
-      if (pdf.size <= COMPRESSION_TARGET || attempt.quality === 0.4) {
-        if (pdf.size > MAX_BYTES) {
-          throw new ResultsCompressionError('Still over 10 MB after shrinking. Try fewer pages.');
-        }
-        return {
-          pdf,
-          pages,
-          pageCount: pages.length,
-          originalBytes,
-          contentHash: await hashBlob(pdf),
-        };
+      if (pdfDocument.numPages > MAX_PAGES) {
+        throw new ResultsCompressionError('Up to 20 pages per sheet.');
+      }
+      assertNotAborted(signal);
+      onProgress({ page: pdfDocument.numPages, total: pdfDocument.numPages });
+      const pdf = new Blob([data], { type: 'application/pdf' });
+      return {
+        pdf,
+        pages: [],
+        pageCount: pdfDocument.numPages,
+        originalBytes,
+        contentHash: await hashBlob(pdf),
+      };
+    } finally {
+      await pdfDocument.destroy();
+    }
+  }
+
+  const sources = await loadSourcePages(files, onProgress, signal);
+
+  const attempts = [
+    { quality: 0.88, maxSide: 3000 },
+    { quality: 0.82, maxSide: 2800 },
+    { quality: 0.76, maxSide: 2600 },
+    { quality: 0.70, maxSide: 2400 },
+    { quality: 0.64, maxSide: 2200 },
+  ];
+  let pages = sources;
+  for (let index = -1; index < attempts.length; index += 1) {
+    assertNotAborted(signal);
+    if (index >= 0) {
+      const attempt = attempts[index];
+      pages = [];
+      for (const [pageIndex, source] of sources.entries()) {
+        assertNotAborted(signal);
+        pages.push(await recompressPage(source, attempt.maxSide, attempt.quality));
+        onProgress({ page: pageIndex + 1, total: sources.length });
       }
     }
-  } finally {
-    sources.forEach((canvas) => {
-      canvas.width = 0;
-      canvas.height = 0;
-    });
+    const pdf = await createPdf(pages);
+    if (pdf.size <= COMPRESSION_TARGET || index === attempts.length - 1) {
+      if (pdf.size > MAX_BYTES) {
+        throw new ResultsCompressionError('Still over 10 MB after shrinking. Try fewer pages.');
+      }
+      return {
+        pdf,
+        pages,
+        pageCount: pages.length,
+        originalBytes,
+        contentHash: await hashBlob(pdf),
+      };
+    }
   }
 
   throw new ResultsCompressionError('Could not compress this result. Try fewer pages.');

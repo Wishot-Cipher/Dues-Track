@@ -8,10 +8,12 @@ interface ResultsEmptyProps {
 
 export default function ResultsEmpty({ title, description }: ResultsEmptyProps) {
   const tk = useThemeTokens();
+  const surface = tk.isLight ? '#FFFFFF' : '#1B100B';
+  const controlSurface = tk.isLight ? '#F6F1EA' : '#2A1B14';
   return (
     <section
       className="relative overflow-hidden rounded-[26px] px-6 pb-8 pt-10 text-center"
-      style={{ background: tk.card, border: `1px dashed ${tk.primaryRing}`, boxShadow: tk.shadow }}
+      style={{ background: surface, border: `1px dashed ${tk.primaryRing}`, boxShadow: tk.shadow }}
     >
       <div
         aria-hidden="true"
@@ -21,11 +23,11 @@ export default function ResultsEmpty({ title, description }: ResultsEmptyProps) 
       <div className="relative mx-auto mb-5 h-[92px] w-[92px]">
         <span
           className="absolute left-0 top-3 flex h-[72px] w-[58px] -rotate-[8deg] items-center justify-center rounded-xl"
-          style={{ background: tk.cardHover, border: `1px solid ${tk.cardBorder}` }}
+          style={{ background: controlSurface, border: `1px solid ${tk.cardBorder}` }}
         />
         <span
           className="absolute right-0 top-3 flex h-[72px] w-[58px] rotate-[8deg] items-center justify-center rounded-xl"
-          style={{ background: tk.cardHover, border: `1px solid ${tk.cardBorder}` }}
+          style={{ background: controlSurface, border: `1px solid ${tk.cardBorder}` }}
         />
         <span
           className="absolute left-1/2 top-0 flex h-[80px] w-[62px] -translate-x-1/2 items-center justify-center rounded-xl"

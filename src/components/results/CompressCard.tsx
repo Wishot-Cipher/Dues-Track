@@ -12,12 +12,13 @@ export default function CompressCard({ originalBytes, compressedBytes, pageCount
   const tk = useThemeTokens();
   const percent = relativeSmallerPercent(originalBytes, compressedBytes);
   const mintText = tk.isLight ? '#0A7A52' : tk.mint;
+  const surface = tk.isLight ? '#FFFFFF' : '#1B100B';
   return (
     <section
       className="rounded-[22px] p-[14px_16px]"
       style={{
-        background: `linear-gradient(135deg, color-mix(in srgb, ${tk.mint} 12%, transparent), color-mix(in srgb, ${tk.primary} 8%, transparent))`,
-        border: `1px solid color-mix(in srgb, ${tk.mint} 28%, transparent)`,
+        background: `linear-gradient(135deg, color-mix(in srgb, ${tk.mint} 12%, ${surface}), color-mix(in srgb, ${tk.primary} 8%, ${surface}))`,
+        border: `1px solid color-mix(in srgb, ${tk.mint} 28%, ${surface})`,
       }}
     >
       <div className="flex items-center justify-between gap-3">

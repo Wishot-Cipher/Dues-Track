@@ -6,6 +6,8 @@ import {
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import PdfPage from '@/components/results/PdfPage';
+import ResultsEditDialog from '@/components/results/ResultsEditDialog';
+import ResultsReportDialog from '@/components/results/ResultsReportDialog';
 import ResultsSkeleton from '@/components/results/ResultsSkeleton';
 import { useActiveRole } from '@/hooks/useActiveRole';
 import { useAppNav } from '@/hooks/useAppNav';
@@ -47,6 +49,8 @@ export default function ResultViewerPage() {
   });
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -115,8 +119,15 @@ export default function ResultViewerPage() {
     () => document ? Array.from({ length: document.numPages }, (_, index) => index + 1) : [],
     [document],
   );
-  const canRemove = Boolean(sheet?.is_mine || context?.access.can_manage || context?.access.can_moderate);
+  const canEdit = Boolean(
+    (sheet?.is_mine && context?.access.can_upload)
+    || context?.access.can_manage
+    || context?.access.can_moderate,
+  );
+  const canRemove = canEdit;
   const title = sheet?.title || 'Result sheet';
+  const menuSurface = tk.isLight ? '#FFFFFF' : '#1B100B';
+  const menuControlSurface = tk.isLight ? '#F6F1EA' : '#2A1B14';
 
   const onPageVisible = useCallback((page: number) => setActivePage(page), []);
 
@@ -168,7 +179,7 @@ export default function ResultViewerPage() {
   };
 
   if (status === 'loading') return <ResultsSkeleton />;
-  if (status !== 'ready' || !document || !sheet) {
+  if (status !== 'ready' || !document || !sheet || !context) {
     const message = status === 'removed'
       ? 'This sheet was removed.'
       : status === 'denied'
@@ -176,10 +187,10 @@ export default function ResultViewerPage() {
       : loadErrorMessage || "Couldn't open this file. Try again.";
     return (
       <div className="mx-auto max-w-[640px] px-[18px] py-10">
-        <div className="rounded-[20px] p-6 text-center" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+        <div className="rounded-[20px] p-6 text-center" style={{ background: menuSurface, border: `1px solid ${tk.cardBorder}` }}>
           <p className="font-bold" style={{ color: tk.text }}>{message}</p>
           {status === 'error' && (
-            <button type="button" onClick={() => void load()} className="mt-4 h-11 rounded-xl px-5 font-semibold" style={{ background: tk.primarySoft, color: tk.primary }}>
+            <button type="button" onClick={() => void load()} className="mt-4 h-11 rounded-xl px-5 font-semibold" style={{ background: tk.isLight ? '#FFF1E5' : '#44220F', color: tk.isLight ? '#9C3C00' : '#FFD2B4' }}>
               Retry
             </button>
           )}
@@ -195,7 +206,7 @@ export default function ResultViewerPage() {
     <div className="pb-28">
       <header className="sticky top-16 z-40 px-[18px] pt-2" style={{ background: tk.bg }}>
         <div className="mx-auto flex max-w-[640px] items-center gap-2">
-          <button type="button" onClick={() => go('/results')} aria-label="Back to results" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: tk.text, background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+          <button type="button" onClick={() => go('/results')} aria-label="Back to results" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: tk.text, background: menuSurface, border: `1px solid ${tk.cardBorder}` }}>
             <ChevronLeft size={20} />
           </button>
           <div className="min-w-0 flex-1 text-center">
@@ -204,22 +215,32 @@ export default function ResultViewerPage() {
               {sheet.session_label} · {formatSemester(sheet.semester)} · {sheet.level}
             </p>
           </div>
-          <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-label="More viewer actions" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: tk.text, background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+          <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-label="More viewer actions" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: tk.text, background: menuSurface, border: `1px solid ${tk.cardBorder}` }}>
             <MoreHorizontal size={20} />
           </button>
         </div>
         {menuOpen && (
-          <div className="mx-auto mt-2 max-w-[640px] rounded-2xl p-2 shadow-xl" style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
-            <div className="flex items-center justify-between gap-2">
-              <button type="button" onClick={() => setScale((value) => Math.max(1, value - 0.5))} disabled={scale <= 1} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm" style={{ color: tk.text, background: tk.overlay }}>
+          <div className="mx-auto mt-2 max-w-[640px] rounded-2xl p-2 shadow-xl" style={{ background: menuSurface, border: `1px solid ${tk.cardBorder}` }}>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setScale((value) => Math.max(1, value - 0.5))} disabled={scale <= 1} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm" style={{ color: tk.text, background: menuControlSurface }}>
                 <ZoomOut size={17} /> Zoom out
               </button>
-              <button type="button" onClick={() => setScale((value) => Math.min(2, value + 0.5))} disabled={scale >= 2} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm" style={{ color: tk.text, background: tk.overlay }}>
+              <button type="button" onClick={() => setScale((value) => Math.min(2, value + 0.5))} disabled={scale >= 2} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm" style={{ color: tk.text, background: menuControlSurface }}>
                 <ZoomIn size={17} /> Zoom in
               </button>
+              {canEdit && (
+                <button type="button" onClick={() => { setMenuOpen(false); setEditOpen(true); }} className="flex h-11 items-center justify-center rounded-xl text-sm font-semibold" style={{ color: tk.isLight ? '#9C3C00' : '#FFD2B4', background: menuControlSurface }}>
+                  Edit result
+                </button>
+              )}
               {canRemove && (
-                <button type="button" onClick={() => { setMenuOpen(false); setConfirmOpen(true); }} className="flex h-11 flex-1 items-center justify-center rounded-xl text-sm font-semibold" style={{ color: tk.danger, background: tk.overlay }}>
+                <button type="button" onClick={() => { setMenuOpen(false); setConfirmOpen(true); }} className="flex h-11 flex-1 items-center justify-center rounded-xl text-sm font-semibold" style={{ color: tk.danger, background: menuControlSurface }}>
                   Remove sheet
+                </button>
+              )}
+              {!sheet.is_mine && (
+                <button type="button" onClick={() => { setMenuOpen(false); setReportOpen(true); }} className="flex h-11 items-center justify-center rounded-xl text-sm font-semibold" style={{ color: tk.text, background: menuControlSurface }}>
+                  Report result
                 </button>
               )}
             </div>
@@ -229,7 +250,7 @@ export default function ResultViewerPage() {
 
       <div className="mx-auto max-w-[640px] px-[18px] pt-4">
         {!tipDismissed && (
-          <div className="mb-4 flex min-h-11 items-center gap-2 rounded-full px-3 text-xs" style={{ background: tk.primarySoft, color: tk.textSec, border: `1px solid ${tk.primaryRing}` }}>
+          <div className="mb-4 flex min-h-11 items-center gap-2 rounded-full px-3 text-xs" style={{ background: tk.isLight ? '#FFF1E5' : '#44220F', color: tk.textSec, border: `1px solid ${tk.primaryRing}` }}>
             <button type="button" onClick={() => { setTipDismissed(true); try { sessionStorage.setItem(`results-tip-${sheetId}`, 'dismissed'); } catch { /* session storage is optional */ } }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
               <Search size={15} style={{ color: tk.primary }} />
               <span className="truncate">Find your reg number: {user?.member_id || 'your student ID'}</span>
@@ -267,7 +288,7 @@ export default function ResultViewerPage() {
 
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t px-[18px] pb-[calc(14px+env(safe-area-inset-bottom))] pt-3" style={{ background: tk.bg, borderColor: tk.divider }}>
         <div className="mx-auto flex max-w-[640px] items-center gap-3">
-          <button type="button" onClick={() => void share()} aria-label="Share result link" className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-2xl" style={{ color: tk.text, background: tk.card, border: `1px solid ${tk.cardBorder}` }}>
+          <button type="button" onClick={() => void share()} aria-label="Share result link" className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-2xl" style={{ color: tk.text, background: menuSurface, border: `1px solid ${tk.cardBorder}` }}>
             <Share2 size={19} />
           </button>
           <button type="button" disabled={downloading} onClick={() => void download()} className="flex h-[54px] flex-1 items-center justify-center gap-2 rounded-[18px] font-bold" style={{ background: tk.gradOrange, color: '#0F0703' }}>
@@ -286,6 +307,18 @@ export default function ResultViewerPage() {
         confirmText="Remove sheet"
         busy={busy}
       />
+      {editOpen && (
+        <ResultsEditDialog
+          sheet={sheet}
+          levels={context.levels}
+          onClose={() => setEditOpen(false)}
+          onSaved={() => {
+            setEditOpen(false);
+            void load();
+          }}
+        />
+      )}
+      {reportOpen && <ResultsReportDialog sheet={sheet} onClose={() => setReportOpen(false)} />}
     </div>
   );
 }
