@@ -45,6 +45,7 @@ import {
   Layers,
   Ticket as TicketIcon,
   ScanLine,
+  FileText,
   X as XIcon,
 } from 'lucide-react';
 // import Footer from '@/components/Footer';
@@ -199,7 +200,8 @@ export default function OrgLayout() {
   const hideBottomNav =
     /^\/[^/]+\/payment\/[^/]+(\/manual)?\/?$/.test(location.pathname) ||
     /^\/[^/]+\/payments\/verify\/?$/.test(location.pathname) ||
-    /^\/[^/]+\/receipt\/[^/]+\/?$/.test(location.pathname);
+    /^\/[^/]+\/receipt\/[^/]+\/?$/.test(location.pathname) ||
+    /^\/[^/]+\/results\/[^/]+\/?$/.test(location.pathname);
 
   // Redirect to login if not authenticated
   useEffect(() => {
@@ -394,6 +396,7 @@ export default function OrgLayout() {
     { path: '/dashboard', label: 'Home', icon: <LayoutDashboard size={20} />, section: 'member' },
     { path: '/payments', label: organization.payment_label || 'Payments', icon: <CreditCard size={20} />, section: 'member' },
     { path: '/groups', label: organization.group_label_plural || 'Groups', icon: <Users size={20} />, section: 'member' },
+    ...(isAcademicOrg ? [{ path: '/results', label: 'Results', icon: <FileText size={20} />, section: 'member' as const }] : []),
     { path: '/tickets', label: 'Tickets', icon: <TicketIcon size={20} />, section: 'member' },
   ];
 
@@ -432,6 +435,7 @@ export default function OrgLayout() {
     // grants from the claim-approval RPC blanket-enable it). Members
     // management is a class-tier responsibility.
     { path: '/admin/members', label: organization.member_label_plural || 'Members', icon: <Users size={20} />, section: 'admin', permission: 'can_manage_members', maxScope: 'group', adminGroup: 'overview' },
+    ...(isAcademicOrg ? [{ path: '/results', label: 'Results', icon: <FileText size={20} />, section: 'admin' as const, maxScope: 'group' as const, adminGroup: 'overview' as const }] : []),
     // Tenant structure — org/unit execs only (a class rep doesn't reshape the org tree).
     { path: '/admin/groups', label: groupNavLabel, icon: <Building2 size={20} />, section: 'admin', hideOnMobile: true, permission: 'can_manage_settings', minScope: 'unit', adminGroup: 'structure' },
     ...(isAcademicOrg ? [{ path: '/admin/academic-calendar', label: 'Academic Calendar', icon: <CalendarDays size={20} />, section: 'admin' as const, hideOnMobile: true, permission: 'can_manage_settings', minScope: 'unit' as const, adminGroup: 'structure' as const }] : []),
@@ -524,7 +528,9 @@ export default function OrgLayout() {
     { path: '/payments', label: organization.payment_label || 'Dues', icon: <CreditCard size={22} />, section: 'member' },
   ];
   const memberTrailingTabs: NavItem[] = [
-    { path: '/tickets', label: 'Tickets', icon: <TicketIcon size={22} />, section: 'member' },
+    isAcademicOrg
+      ? { path: '/results', label: 'Results', icon: <FileText size={22} />, section: 'member' }
+      : { path: '/tickets', label: 'Tickets', icon: <TicketIcon size={22} />, section: 'member' },
     { path: '/profile', label: 'Profile', icon: <UserCog size={22} />, section: 'member' },
   ];
   // Mobile exec tabs (4 slots around the center FAB). The four picked

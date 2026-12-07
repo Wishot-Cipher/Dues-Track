@@ -68,6 +68,9 @@ const PublicEventCheckoutPage = lazy(() => import('@/pages/PublicEventCheckoutPa
 const AddDepartmentPage = lazy(() => import('@/pages/AddDepartmentPage'));
 const AddFacultyPage = lazy(() => import('@/pages/AddFacultyPage'));
 const ClaimSubmitPage = lazy(() => import('@/pages/ClaimSubmitPage'));
+const ResultsPage = lazy(() => import('@/pages/results/ResultsPage'));
+const ResultsUploadPage = lazy(() => import('@/pages/results/ResultsUploadPage'));
+const ResultViewerPage = lazy(() => import('@/pages/results/ResultViewerPage'));
 const ClaimDecisionPage = lazy(() => import('@/pages/ClaimDecisionPage'));
 const PlatformConsole = lazy(() => import('@/pages/PlatformConsole'));
 
@@ -271,6 +274,9 @@ function App() {
                       <Route path="notifications/:id" element={<OrgProtectedRoute><NotificationDetailPage /></OrgProtectedRoute>} />
                       <Route path="groups" element={<OrgProtectedRoute><MyGroupsPage /></OrgProtectedRoute>} />
                       <Route path="tickets" element={<OrgProtectedRoute><MyTicketsPage /></OrgProtectedRoute>} />
+                      <Route path="results" element={<OrgProtectedRoute><ResultsPage /></OrgProtectedRoute>} />
+                      <Route path="results/upload" element={<OrgProtectedRoute><ResultsUploadPage /></OrgProtectedRoute>} />
+                      <Route path="results/:sheetId" element={<OrgProtectedRoute><ResultViewerPage /></OrgProtectedRoute>} />
                       {/* Default Pay flow — clean Paystack-first MakePaymentPage. */}
                       <Route path="payment/:id" element={<OrgProtectedRoute><MakePaymentPage /></OrgProtectedRoute>} />
                       {/* Manual / offline fallback — bank transfer + receipt upload. */}

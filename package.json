@@ -31,6 +31,7 @@
     "lucide-react": "^0.553.0",
     "mammoth": "^1.11.0",
     "nodemailer": "^8.0.1",
+    "pdfjs-dist": "5.4.394",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

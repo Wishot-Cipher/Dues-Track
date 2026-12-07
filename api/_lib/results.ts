@@ -113,7 +113,7 @@ export async function handleResults(supabase: any, req: any, res: any) {
 
       case 'sign-download': {
         if (!isUuid(b.sheetId)) return fail(res, 400, 'Missing sheet')
-        const action = b.action === 'download' ? 'download' : 'view'
+        const action = b.accessAction === 'download' ? 'download' : 'view'
         const { data, error } = await supabase.rpc('get_result_file_for_access', {
           p_member_id: me, p_sheet_id: b.sheetId, p_action: action,
         })

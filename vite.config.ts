@@ -55,6 +55,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff,woff2}'],
+        globIgnores: ['**/pdfjs-*.js', '**/pdf.worker-*.mjs'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024 // 5MB limit
       },
       devOptions: {
@@ -109,14 +110,24 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Obfuscate chunk file names
-        chunkFileNames: 'assets/[hash].js',
+        chunkFileNames: (chunkInfo) => (
+          chunkInfo.moduleIds.some((id) => id.includes('pdfjs-dist'))
+            ? 'assets/pdfjs-[hash].js'
+            : 'assets/[hash].js'
+        ),
         entryFileNames: 'assets/[hash].js',
-        assetFileNames: 'assets/[hash].[ext]',
+        assetFileNames: (assetInfo) => {
+          const names = assetInfo.names?.join(' ') || '';
+          return names.includes('pdf.worker')
+            ? 'assets/pdf.worker-[hash].mjs'
+            : 'assets/[hash].[ext]';
+        },
         // Manual chunk splitting to hide module structure
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           ui: ['framer-motion', 'lucide-react'],
           data: ['@supabase/supabase-js'],
+          pdfjs: ['pdfjs-dist'],
         },
       },
     },

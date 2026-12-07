@@ -160,7 +160,7 @@ self.addEventListener('notificationclick', (event) => {
           'dashboard', 'events', 'claim', 'payments', 'notifications', 'groups', 'tickets',
           'payment', 'receipt', 'profile', 'settings', 'change-password', 'complete-profile',
           'verify-email', 'confirm-delete', 'admin', 'overview', 'add-faculty', 'f', 'd', 'g',
-          'contribute', 'donate', 'join', 'ticket', 'forgot-password', 'reset-password',
+          'contribute', 'donate', 'join', 'ticket', 'results', 'forgot-password', 'reset-password',
           'login',
         ]);
         const firstSegment = targetUrl.pathname.split('/').filter(Boolean)[0];

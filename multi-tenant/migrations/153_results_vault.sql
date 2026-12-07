@@ -615,7 +615,7 @@ BEGIN
     SELECT v_org, p_group_id, om.id, 'results_posted',
            'New results posted',
            v_title || ' (' || p_level || ', ' || v_sem || ' semester) is now available.',
-           '/results'
+           '/' || (SELECT slug FROM public.organizations WHERE id = v_org) || '/results'
     FROM public.organization_members om
     WHERE om.group_id = p_group_id AND COALESCE(om.is_active, TRUE) = TRUE AND om.id <> p_member_id;
   EXCEPTION WHEN OTHERS THEN

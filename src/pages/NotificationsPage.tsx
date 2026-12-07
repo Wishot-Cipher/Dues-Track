@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft, Bell, BellOff, CheckCircle, AlertCircle, DollarSign, Ticket, ShieldCheck, Loader2,
+  ArrowLeft, Bell, BellOff, CheckCircle, AlertCircle, DollarSign, Ticket, ShieldCheck, Loader2, FileText,
 } from 'lucide-react';
 import { useAppAuth as useAuth } from '@/hooks/useAppAuth';
 import { useAppNav } from '@/hooks/useAppNav';
@@ -40,6 +40,7 @@ interface NotificationRow {
 }
 
 function iconFor(type: string) {
+  if (type === 'results_posted') return FileText;
   if (type.includes('approved') || type.includes('paid')) return CheckCircle;
   if (type.includes('rejected') || type.includes('failed')) return AlertCircle;
   if (type.includes('waived')) return DollarSign;

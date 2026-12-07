@@ -1,0 +1,215 @@
+import { INVALID_MEMBER_SESSION_EVENT } from '@/utils/sessionEvents';
+
+const ENDPOINT = '/api/notifications';
+
+export class ResultsError extends Error {
+  public code?: string;
+  public status?: number;
+
+  constructor(message: string, code?: string, status?: number) {
+    super(message);
+    this.name = 'ResultsError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export interface ResultsContext {
+  ok: true;
+  group: {
+    id: string;
+    name: string;
+    short_name: string | null;
+    entry_year: number | null;
+    current_level: string | null;
+    course_duration: number | null;
+    duration_known: boolean;
+    graduation_year: number | null;
+    is_graduated: boolean;
+  };
+  access: {
+    can_view: boolean;
+    can_upload: boolean;
+    can_manage: boolean;
+    can_moderate: boolean;
+    role: 'manager' | 'uploader' | 'member';
+  };
+  levels: { level: string; number: number; unlocked: boolean; suggested_session: string | null }[];
+  periods: {
+    level: string;
+    semester: number;
+    session_label: string;
+    sheets: number;
+    bytes: number;
+    last_posted: string;
+  }[];
+  storage: { used_bytes: number; quota_bytes: number; sheet_count: number };
+  limits: { max_file_bytes: number };
+}
+
+export interface ResultSheet {
+  id: string;
+  title: string;
+  course_code: string | null;
+  level: string;
+  semester: number;
+  session_label: string;
+  result_type: 'exam' | 'mid_semester' | 'ca' | 'resit' | 'other';
+  size_bytes: number;
+  page_count: number | null;
+  note: string | null;
+  posted_at: string;
+  uploaded_by_name: string | null;
+  is_mine: boolean;
+}
+
+interface ApiResponse {
+  ok?: boolean;
+  error?: string;
+  code?: string;
+}
+
+async function request<T>(
+  op: string,
+  body: Record<string, unknown> = {},
+  signal?: AbortSignal,
+): Promise<T> {
+  const storedValue = (key: string) => {
+    try { return localStorage.getItem(key); } catch { return null; }
+  };
+  const token = storedValue('pvx_jwt');
+  const response = await fetch(ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ action: 'results', op, ...body }),
+    signal,
+  });
+
+  let data: ApiResponse = {};
+  try {
+    const parsed: unknown = await response.json();
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      data = parsed as ApiResponse;
+    }
+  } catch {
+    // The status code below still reports an invalid or empty API response.
+  }
+
+  if (response.status === 401) {
+    window.dispatchEvent(new CustomEvent(INVALID_MEMBER_SESSION_EVENT, {
+      detail: { orgSlug: storedValue('pvx_org_slug') },
+    }));
+  }
+  if (!response.ok || data.ok === false) {
+    throw new ResultsError(
+      data.error || 'Something went wrong. Try again.',
+      data.code,
+      response.status,
+    );
+  }
+  if (data.ok !== true) throw new ResultsError('The server returned an invalid response.', undefined, response.status);
+  return data as unknown as T;
+}
+
+export const resultsService = {
+  context(groupId: string) {
+    return request<ResultsContext>('context', { groupId });
+  },
+  list(
+    groupId: string,
+    filters: { level?: string; semester?: number; session?: string } = {},
+  ) {
+    return request<{ ok: true; sheets: ResultSheet[] }>('list', { groupId, ...filters });
+  },
+  signUpload(input: {
+    groupId: string;
+    level: string;
+    semester: number;
+    session: string;
+    sizeBytes: number;
+  }, signal?: AbortSignal) {
+    return request<{
+      ok: true;
+      sheetId: string;
+      objectKey: string;
+      uploadUrl: string;
+      uploadHeaders: Record<string, string>;
+      expiresInSeconds: number;
+    }>('sign-upload', input, signal);
+  },
+  register(input: {
+    groupId: string;
+    sheetId: string;
+    objectKey: string;
+    title: string;
+    courseCode: string | null;
+    level: string;
+    semester: number;
+    session: string;
+    resultType: ResultSheet['result_type'];
+    sizeBytes: number;
+    originalSizeBytes: number;
+    pageCount: number;
+    contentHash: string;
+    note: string | null;
+  }, signal?: AbortSignal) {
+    return request<{ ok: true; sheet_id: string }>('register', input, signal);
+  },
+  signDownload(sheetId: string, accessAction: 'view' | 'download' = 'view') {
+    return request<{
+      ok: true;
+      url: string;
+      expiresInSeconds: number;
+      title: string;
+      level: string;
+      semester: number;
+      session: string;
+      watermark: { name: string | null; reg: string | null };
+    }>('sign-download', { sheetId, accessAction });
+  },
+  delete(sheetId: string) {
+    return request<{ ok: true }>('delete', { sheetId });
+  },
+};
+
+export function uploadResultFile(
+  url: string,
+  headers: Record<string, string>,
+  file: Blob,
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const cleanup = () => signal?.removeEventListener('abort', abort);
+    const abort = () => xhr.abort();
+    if (signal?.aborted) {
+      reject(new ResultsError('Upload was cancelled.'));
+      return;
+    }
+    signal?.addEventListener('abort', abort, { once: true });
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Type', 'application/pdf');
+    Object.entries(headers).forEach(([name, value]) => {
+      if (name.toLowerCase() !== 'content-length' && name.toLowerCase() !== 'host') {
+        xhr.setRequestHeader(name, value);
+      }
+    });
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      cleanup();
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new ResultsError('Upload failed. Check your connection and retry.', undefined, xhr.status));
+    };
+    xhr.onerror = () => { cleanup(); reject(new ResultsError('Upload failed. Check your connection and retry.')); };
+    xhr.onabort = () => { cleanup(); reject(new ResultsError('Upload was cancelled.')); };
+    xhr.send(file);
+  });
+}

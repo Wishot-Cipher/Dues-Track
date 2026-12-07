@@ -15,7 +15,8 @@ const CLAIM_TYPES = new Set([
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SUPPORTED_PATHS = [
-  /^\/(?:dashboard|notifications|payments|groups|tickets|profile|settings|change-password|complete-profile|verify-email|confirm-delete|claim|overview|add-faculty|contribute|donate|join|forgot-password|reset-password|login)$/,
+  /^\/(?:dashboard|notifications|payments|groups|tickets|results|profile|settings|change-password|complete-profile|verify-email|confirm-delete|claim|overview|add-faculty|contribute|donate|join|forgot-password|reset-password|login)$/,
+  /^\/results\/(?:upload|[^/]+)$/,
   /^\/notifications\/[^/]+$/,
   /^\/payment\/[^/]+(?:\/manual)?$/,
   /^\/payments\/verify$/,
