@@ -70,6 +70,22 @@ export async function handleResults(supabase: any, req: any, res: any) {
           p_member_id: me, p_group_id: b.groupId,
           p_level: b.level ?? null, p_semester: b.semester ?? null, p_session: b.session ?? null,
           p_limit: Math.min(Number(b.limit) || 200, 200),
+          p_archived: b.archived === 'archived' || b.archived === 'all' ? b.archived : 'active',
+        }))
+      }
+
+      case 'archive': {
+        if (!isUuid(b.sheetId)) return fail(res, 400, 'Missing sheet')
+        return respond(res, await supabase.rpc('archive_result_sheet', {
+          p_member_id: me, p_sheet_id: b.sheetId, p_archive: b.archive !== false,
+        }))
+      }
+
+      case 'archive-session': {
+        if (!isUuid(b.groupId)) return fail(res, 400, 'Missing class')
+        if (typeof b.session !== 'string' || !/^\d{4}\/\d{4}$/.test(b.session)) return fail(res, 400, 'Choose a session such as 2024/2025')
+        return respond(res, await supabase.rpc('archive_result_sheets_for_session', {
+          p_member_id: me, p_group_id: b.groupId, p_session: b.session, p_archive: b.archive !== false,
         }))
       }
 

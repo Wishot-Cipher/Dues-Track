@@ -7,8 +7,8 @@ import {
   CameraOff,
   RefreshCw,
   Loader2,
-  ChevronDown,
 } from 'lucide-react';
+import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 
 export interface QRScannerProps {
   onScan: (decodedText: string) => void;
@@ -318,24 +318,16 @@ export default function QRScanner({ onScan, onError, scanning }: QRScannerProps)
       {cameras.length > 1 && !cameraError && (
         <div className="flex items-center gap-2">
           <Camera className="w-4 h-4" style={{ color: colors.textSecondary }} />
-          <select
-            value={selectedCamera}
-            onChange={(e) => switchCamera(e.target.value)}
-            disabled={cameraLoading || isRestarting}
-            className="flex-1 px-3 py-2 rounded-lg text-sm"
-            style={{
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              color: colors.textPrimary,
-            }}
-          >
-            {cameras.map((cam) => (
-              <option key={cam.id} value={cam.id}>
-                {cam.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="w-4 h-4 pointer-events-none -ml-8" style={{ color: colors.textSecondary }} />
+          <div className="flex-1 min-w-0">
+            <ProfessionalDropdown
+              value={selectedCamera}
+              onChange={(next) => switchCamera(String(next))}
+              disabled={cameraLoading || isRestarting}
+              size="sm"
+              options={cameras.map((cam) => ({ value: cam.id, label: cam.label || 'Camera' }))}
+              placeholder="Choose a camera"
+            />
+          </div>
         </div>
       )}
 

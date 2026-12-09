@@ -31,6 +31,7 @@ import {
 import { Html5Qrcode, Html5QrcodeScannerState } from "html5-qrcode";
 import Footer from "@/components/Footer";
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
+import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 
 // QR Data interfaces
 interface QRData {
@@ -1000,26 +1001,13 @@ export default function ScanQRCodePage() {
                 {/* Camera selector */}
                 {cameras.length > 1 && !cameraError && (
                   <div className="mb-4">
-                    <select
+                    <ProfessionalDropdown
                       value={selectedCamera}
-                      onChange={(e) => switchCamera(e.target.value)}
-                      className="w-full px-4 py-2 rounded-lg text-sm"
-                      style={{
-                        background: "rgba(255, 255, 255, 0.05)",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
-                        color: "white",
-                      }}
-                    >
-                      {cameras.map((cam) => (
-                        <option
-                          key={cam.id}
-                          value={cam.id}
-                          style={{ background: "#1a1a1a" }}
-                        >
-                          {cam.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(next) => switchCamera(String(next))}
+                      size="sm"
+                      options={cameras.map((cam) => ({ value: cam.id, label: cam.label || "Camera" }))}
+                      placeholder="Choose a camera"
+                    />
                   </div>
                 )}
 

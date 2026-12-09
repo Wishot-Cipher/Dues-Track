@@ -38,6 +38,7 @@ import {
   getFileAcceptAttribute,
   type ParseResult,
 } from '@/utils/memberFileParser';
+import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 
 interface Member {
   id: string;
@@ -2122,17 +2123,13 @@ export default function OrgMembersPage() {
                             No classes available in your scope yet.
                           </p>
                         ) : (
-                          <select
+                          <ProfessionalDropdown
                             value={inviteTargetGroupId}
-                            onChange={(e) => setInviteTargetGroupId(e.target.value)}
-                            className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                            style={{ background: theme === 'light' ? '#FFFDF9' : 'rgba(0,0,0,0.25)', border: `1px solid ${tk.cardBorder}`, color: tk.text }}
-                          >
-                            <option value="">— Pick a class —</option>
-                            {inviteClasses.map((c) => (
-                              <option key={c.id} value={c.id}>{c.name} {c.short_name ? `(${c.short_name})` : ''}</option>
-                            ))}
-                          </select>
+                            onChange={(next) => setInviteTargetGroupId(String(next))}
+                            searchable
+                            options={inviteClasses.map((c) => ({ value: c.id, label: `${c.name}${c.short_name ? ` (${c.short_name})` : ''}` }))}
+                            placeholder="Pick a class"
+                          />
                         )}
                       </div>
                     )}

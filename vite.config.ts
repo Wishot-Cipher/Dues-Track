@@ -3,6 +3,25 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { VitePWA } from 'vite-plugin-pwa'
+import fs from "node:fs"
+
+// Precache only the app shell: index.html, the JS/CSS it loads up front (entry + modulepreload
+// chunks), and the root-level app files (index.html, icons, manifest). Large public images (landing art) are runtime-cached. Page chunks, images and fonts under
+// /assets are cached at runtime by src/sw.ts the first time they are used, so installing the app
+// no longer downloads every page. If index.html cannot be read the full list is kept (safe fallback).
+const shellOnly = (entries: Array<{ url: string; size: number; revision: string | null }>) => {
+  try {
+    const html = fs.readFileSync(path.resolve(__dirname, "dist/index.html"), "utf8")
+    const shell = new Set([...html.matchAll(/(?:src|href)="\/?(assets\/[^"?#]+)"/g)].map((m) => m[1]))
+    const rootStatic = /^(index\.html|manifest\.webmanifest|registerSW\.js|favicon[^/]*|(?:[\w-]*icon[\w-]*)\.(?:png|svg|ico))$/i
+    const manifest = entries.filter((e) =>
+      e.url.startsWith("assets/") ? shell.has(e.url) : rootStatic.test(e.url),
+    )
+    return { manifest, warnings: [] as string[] }
+  } catch {
+    return { manifest: entries, warnings: ["shellOnly: dist/index.html not readable, precaching everything"] }
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -56,6 +75,7 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff,woff2}'],
         globIgnores: ['**/pdfjs-*.js', '**/pdf.worker-*.mjs'],
+        manifestTransforms: [shellOnly],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024 // 5MB limit
       },
       devOptions: {

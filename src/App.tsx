@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MultiTenantAuthProvider, useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
 import { AuthProvider } from '@/hooks/useAuth';
 import { ToastProvider } from '@/components/ui/ToastProvider';
@@ -17,85 +17,76 @@ import { readLocalMemberSession } from '@/utils/memberSession';
 import { getRoleDashboardPath } from '@/utils/roleNavigation';
 import { INVALID_MEMBER_SESSION_EVENT } from '@/utils/sessionEvents';
 
-// ── Eagerly imported pages ─────────────────────────────────────────
-// Member-facing routes (StudentDashboardPage, MyDues, profile, etc.)
-// stay eager so the most common first-load shows data immediately
-// instead of an extra suspense flash. Onboarding + login pages stay
-// eager too — they're the entry points for unauthenticated visitors
-// and a loader on those would feel broken.
-import StudentDashboardPage from '@/pages/StudentDashboardPage';
-import ProfilePage from '@/pages/ProfilePage';
-import SettingsPage from '@/pages/student/SettingsPage';
-import PaymentDetailPage from '@/pages/PaymentDetailPage';
-import MakePaymentPage from '@/pages/MakePaymentPage';
-import MyDuesPage from '@/pages/MyDuesPage';
-import NotificationsPage from '@/pages/NotificationsPage';
-import NotificationDetailPage from '@/pages/NotificationDetailPage';
-import MyGroupsPage from '@/pages/MyGroupsPage';
-import MyTicketsPage from '@/pages/MyTicketsPage';
-import TicketPage from '@/pages/TicketPage';
-import UpcomingEventsPage from '@/pages/UpcomingEventsPage';
-import PaymentVerifyPage from '@/pages/PaymentVerifyPage';
-import NotFoundPage from '@/pages/NotFoundPage';
-
-// Multi-Tenant Pages (public / onboarding) — eager. Entry-point UX.
-import LandingPage from '@/pages/LandingPage';
-import OrgLoginPage from '@/pages/OrgLoginPage';
-import OrgCompleteProfilePage from '@/pages/OrgCompleteProfilePage';
-import OrgChangePasswordPage from '@/pages/OrgChangePasswordPage';
-import VerifyEmailPage from '@/pages/VerifyEmailPage';
-import JoinOrganizationPage from '@/pages/JoinOrganizationPage';
-import OrgOverviewPage from '@/pages/OrgOverviewPage';
-import FacultyDetailPage from '@/pages/FacultyDetailPage';
-import DepartmentDetailPage from '@/pages/DepartmentDetailPage';
-import GroupWelcomePage from '@/pages/GroupWelcomePage';
-import ForgotPasswordPage from '@/pages/student/ForgotPasswordPage';
-import ResetPasswordPage from '@/pages/student/ResetPasswordPage';
-import HowItWorksPage from './pages/student/how-it-works';
-import PrivacyPolicyPage from './pages/student/Privacypolicypage';
-import TermsOfServicePage from './pages/student/Termsofservicepage';
-
-// ── Lazily imported pages ──────────────────────────────────────────
-// Admin surface, platform console, heavy public pages (receipt PDF,
-// bring-school wizard, contribute / event checkout). These ship in
-// their own chunks; a member who never opens /admin/* downloads
-// nothing for that surface. Cuts the initial JS by an estimated
-// 30-50% for the most common user.
-const ReceiptPage = lazy(() => import('@/pages/ReceiptPage'));
-const BringMySchoolPage = lazy(() => import('@/pages/BringMySchoolPage'));
-const ContributePage = lazy(() => import('@/pages/ContributePage'));
-const PublicEventCheckoutPage = lazy(() => import('@/pages/PublicEventCheckoutPage'));
-const AddDepartmentPage = lazy(() => import('@/pages/AddDepartmentPage'));
-const AddFacultyPage = lazy(() => import('@/pages/AddFacultyPage'));
-const ClaimSubmitPage = lazy(() => import('@/pages/ClaimSubmitPage'));
-const ResultsPage = lazy(() => import('@/pages/results/ResultsPage'));
-const ResultsUploadPage = lazy(() => import('@/pages/results/ResultsUploadPage'));
-const ResultViewerPage = lazy(() => import('@/pages/results/ResultViewerPage'));
-const ResultsReportsPage = lazy(() => import('@/pages/results/ResultsReportsPage'));
-const ClaimDecisionPage = lazy(() => import('@/pages/ClaimDecisionPage'));
-const PlatformConsole = lazy(() => import('@/pages/PlatformConsole'));
-
-const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
-const DepartmentExecDashboardPage = lazy(() => import('@/pages/admin/DepartmentExecDashboardPage'));
-const FacultyExecDashboardPage = lazy(() => import('@/pages/admin/FacultyExecDashboardPage'));
-const ClassExecDashboardPage = lazy(() => import('@/pages/admin/ClassExecDashboardView'));
-const CreateDuePage = lazy(() => import('@/pages/admin/CreateDuePage'));
-const ManageDuesPage = lazy(() => import('@/pages/admin/ManageDuesPage'));
-const AdminReviewPage = lazy(() => import('@/pages/admin/AdminReviewPage'));
-const WaivePaymentPage = lazy(() => import('@/pages/admin/WaivePaymentPage'));
-const ScanQRCodePage = lazy(() => import('@/pages/admin/ScanQRCodePageNew'));
-const OrgMembersPage = lazy(() => import('@/pages/admin/OrgMembersPage'));
-const AdminCollectedPage = lazy(() => import('@/pages/admin/AdminCollectedPage'));
-const ExpensesPage = lazy(() => import('@/pages/admin/ExpensesPage'));
-const PublicContributionsPage = lazy(() => import('@/pages/admin/PublicContributionsPage'));
-const DonationSettingsPage = lazy(() => import('@/pages/admin/DonationSettingsPage'));
-const BillingPage = lazy(() => import('@/pages/admin/GroupBillingPage'));
-const PayoutSetupPage = lazy(() => import('@/pages/admin/PayoutSetupPage'));
-const OrgGroupsPage = lazy(() => import('@/pages/admin/OrgGroupsPage'));
-const OrgAcademicCalendarPage = lazy(() => import('@/pages/admin/OrgAcademicCalendarPage'));
-const TicketCheckInPage = lazy(() => import('@/pages/admin/TicketCheckInPage'));
-const AuditPage = lazy(() => import('@/pages/admin/AuditPage'));
-const DeleteAccountConfirmPage = lazy(() => import('@/pages/student/DeleteAccountPage'));
+// ── Pages ──────────────────────────────────────────────────────────
+// All pages are lazy chunks (see src/routes/lazyPages.ts). The entry bundle only
+// holds the shell, so first load stays small and the service worker precaches
+// just the shell. Likely next pages are prefetched on idle by RoutePrefetcher.
+import {
+  StudentDashboardPage,
+  ProfilePage,
+  SettingsPage,
+  PaymentDetailPage,
+  MakePaymentPage,
+  MyDuesPage,
+  NotificationsPage,
+  NotificationDetailPage,
+  MyGroupsPage,
+  MyTicketsPage,
+  TicketPage,
+  UpcomingEventsPage,
+  PaymentVerifyPage,
+  NotFoundPage,
+  LandingPage,
+  OrgLoginPage,
+  OrgCompleteProfilePage,
+  OrgChangePasswordPage,
+  VerifyEmailPage,
+  JoinOrganizationPage,
+  OrgOverviewPage,
+  FacultyDetailPage,
+  DepartmentDetailPage,
+  GroupWelcomePage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  HowItWorksPage,
+  PrivacyPolicyPage,
+  TermsOfServicePage,
+  ReceiptPage,
+  BringMySchoolPage,
+  ContributePage,
+  PublicEventCheckoutPage,
+  AddDepartmentPage,
+  AddFacultyPage,
+  ClaimSubmitPage,
+  ResultsPage,
+  ResultsUploadPage,
+  ResultViewerPage,
+  ResultsReportsPage,
+  ClaimDecisionPage,
+  PlatformConsole,
+  AdminDashboardPage,
+  DepartmentExecDashboardPage,
+  FacultyExecDashboardPage,
+  ClassExecDashboardPage,
+  CreateDuePage,
+  ManageDuesPage,
+  AdminReviewPage,
+  WaivePaymentPage,
+  ScanQRCodePage,
+  OrgMembersPage,
+  AdminCollectedPage,
+  ExpensesPage,
+  PublicContributionsPage,
+  DonationSettingsPage,
+  BillingPage,
+  PayoutSetupPage,
+  OrgGroupsPage,
+  OrgAcademicCalendarPage,
+  TicketCheckInPage,
+  AuditPage,
+  DeleteAccountConfirmPage,
+} from '@/routes/lazyPages';
+import RoutePrefetcher from '@/routes/RoutePrefetcher';
 
 const HARMLESS_START_PARAMS = [
   'source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
@@ -191,6 +182,7 @@ function App() {
             <MultiTenantAuthProvider>
               <AuthProvider>
                 <SessionStartupRedirect>
+                  <RoutePrefetcher />
                   <OfflineIndicator />
                   <InstallPWA />
                   <UpdateNotification />

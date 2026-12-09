@@ -240,7 +240,7 @@ export default function ResultsUploadPage() {
       if (error instanceof ResultsError && error.code === 'duplicate') {
         setDuplicateError(message);
         try {
-          const existing = await resultsService.list(groupId, { level, semester, session });
+          const existing = await resultsService.list(groupId, { level, semester, session, archived: 'all' });
           setDuplicateSheet(existing.sheets.find((item) => (
             item.title.toLocaleLowerCase() === title.toLocaleLowerCase()
             && item.result_type === resultType
