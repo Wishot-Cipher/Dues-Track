@@ -44,7 +44,7 @@ function requestedPeriod() {
     : null;
 }
 
-const PREVIEW_COUNT = 3;
+const PREVIEW_COUNT = 2;
 
 export default function ResultsPage() {
   const tk = useThemeTokens();

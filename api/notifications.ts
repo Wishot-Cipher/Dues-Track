@@ -25,6 +25,7 @@ import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
 import { verifyMember, setCorsHeaders } from './_lib/auth.js';
 import { handleResults } from './_lib/results.js';
+import { handleOrgRoles } from './_lib/orgRoles.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE;
@@ -36,7 +37,7 @@ if (vapidPublicKey && vapidPrivateKey) {
   webpush.setVapidDetails(vapidEmail, vapidPublicKey, vapidPrivateKey);
 }
 
-type Action = 'mark-read' | 'save-subscription' | 'send-push' | 'results';
+type Action = 'mark-read' | 'save-subscription' | 'send-push' | 'results' | 'org-roles';
 
 export default async function handler(req: any, res: any) {
   setCorsHeaders(req, res);
@@ -61,6 +62,7 @@ export default async function handler(req: any, res: any) {
 
   // Results Vault: identity comes from the signed session token, not callerId.
   if (action === 'results') return handleResults(supabase, req, res);
+  if (action === 'org-roles') return handleOrgRoles(supabase, req, res);
 
   // Universal auth gate
   const callerId = req.body?.callerId || req.body?.userId;
