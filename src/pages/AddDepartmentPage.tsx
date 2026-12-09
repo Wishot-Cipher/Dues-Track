@@ -40,6 +40,8 @@ import TrustBadge from '@/components/trust/TrustBadge';
 import AppLogo from '@/components/ui/Applogo';
 import { isAcademicOrgType } from '@/config/constants';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
+import CatalogPicker from '@/components/ui/CatalogPicker';
+import { COMMON_FACULTIES, matchFaculty } from '@/data/academicCatalog';
 import type {
   Organization,
   OrganizationGroup,
@@ -183,6 +185,8 @@ export default function AddDepartmentPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<WizardStep>('details');
+  const [deptCustom, setDeptCustom] = useState(false);
+  const [siblingNames, setSiblingNames] = useState<string[]>([]);
 
   // Theme-aware tokens. Build once per render from the resolved
   // theme so the page paints correctly in both light + dark mode
@@ -237,6 +241,7 @@ export default function AddDepartmentPage() {
           : (k === 'faculty' || k === 'college');
       }) ?? null;
       setFaculty(parent);
+      setSiblingNames(parent ? groups.filter((g) => g.parent_group_id === parent.id).map((g) => g.name) : []);
 
       // Seed a sensible default position title so the founder isn't
       // staring at an empty claim field if they decide to claim a role.
@@ -577,6 +582,19 @@ export default function AddDepartmentPage() {
             : 'Just the name and short code. The department is a container — your personal details go on the next two steps (your class, then your account).'}
           icon={<BookOpen className="w-4 h-4" />}
         >
+          {!isAddingClass && faculty && matchFaculty(COMMON_FACULTIES, faculty.name) && (
+            <Field label="Pick from the list" hint="the usual departments in this faculty">
+              <CatalogPicker
+                options={matchFaculty(COMMON_FACULTIES, faculty.name)!.departments}
+                value={form.departmentName}
+                custom={deptCustom}
+                taken={siblingNames}
+                placeholder="Choose a department"
+                onPick={(c) => { setDeptCustom(false); setF('departmentName', c?.name || ''); setF('departmentShortName', c?.short || ''); }}
+                onCustom={() => { setDeptCustom(true); setF('departmentName', ''); setF('departmentShortName', ''); }}
+              />
+            </Field>
+          )}
           <Field label={isAddingClass ? 'Class name' : 'Department name'} required>
             <Input
               value={form.departmentName}

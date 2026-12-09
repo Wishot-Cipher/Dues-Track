@@ -1,0 +1,1 @@
+DELETE FROM public.funnel_event_types WHERE event IN ('landing_view','landing_intent_member','landing_intent_setup','landing_search_focus','landing_search_run','landing_search_none','landing_chip_click','landing_result_click','landing_create_click','landing_dupe_shown','landing_dupe_joined','setup_step_view','setup_submitted');

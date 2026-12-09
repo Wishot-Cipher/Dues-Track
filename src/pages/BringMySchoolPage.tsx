@@ -13,6 +13,7 @@
  *      the existing `pvx_*` pattern) and they land on /:slug/overview.
  */
 
+import { trackFunnel } from '@/services/funnelTelemetry';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -36,6 +37,8 @@ import { organizationService } from '@/services/organizationService';
 import { APP_NAME } from '@/config/constants';
 import TrustBadge from '@/components/trust/TrustBadge';
 import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
+import CatalogPicker from '@/components/ui/CatalogPicker';
+import { facultiesForSchool, findFaculty } from '@/data/academicCatalog';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
 import type { SeedInstitution } from '@/types/multiTenant';
@@ -310,6 +313,7 @@ export default function BringMySchoolPage() {
   //   4. Review       — every choice, confirm, then create
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const totalSteps = 4;
+  useEffect(() => { trackFunnel('setup_step_view', { step }); }, [step]);
   const reviewStep = 4;
 
   // ── Prefill from seed ──
@@ -437,6 +441,11 @@ export default function BringMySchoolPage() {
   };
 
   // ── Submit ──
+  // Suggested faculties/departments; "Other" switches to typing.
+  const [facultyCustom, setFacultyCustom] = useState(false);
+  const [deptCustom, setDeptCustom] = useState(false);
+  const facultyOptions = useMemo(() => facultiesForSchool(form.orgShortName || form.orgName) , [form.orgShortName, form.orgName]);
+  const chosenFaculty = findFaculty(facultyOptions, form.facultyName);
   const setField = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -454,6 +463,7 @@ export default function BringMySchoolPage() {
     setSubmitting(true);
     setError(null);
 
+    trackFunnel('setup_submitted');
     const res = await organizationService.bringSchoolOnline({
       fullName: form.fullName,
       email: form.email,
@@ -943,24 +953,54 @@ export default function BringMySchoolPage() {
               icon={<GraduationCap className="w-4 h-4" />}
             >
               {isAcademic && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field tk={tk} label="Faculty name" hint="optional — leave blank and we'll nest your class directly under the org">
-                    <TextInput tk={tk} value={form.facultyName} onChange={(v) => setField('facultyName', v)} placeholder="School of Engineering" />
+                <div className="space-y-4">
+                  <Field tk={tk} label="Your faculty" hint="pick from the list, or choose Other. Optional.">
+                    <CatalogPicker
+                      options={facultyOptions}
+                      value={chosenFaculty?.name || ''}
+                      custom={facultyCustom}
+                      placeholder="Choose your faculty"
+                      onPick={(c) => {
+                        setFacultyCustom(false); setDeptCustom(false);
+                        setForm((f) => ({ ...f, facultyName: c?.name || '', facultyShort: c?.short || '', departmentName: '', departmentShort: '' }));
+                      }}
+                      onCustom={() => { setFacultyCustom(true); setDeptCustom(true); setForm((f) => ({ ...f, facultyName: '', facultyShort: '' })); }}
+                    />
                   </Field>
-                  <Field tk={tk} label="Faculty short name" hint="e.g. SOE">
-                    <TextInput tk={tk} value={form.facultyShort} onChange={(v) => setField('facultyShort', v.toUpperCase())} placeholder="SOE" />
-                  </Field>
+                  {(facultyCustom || (form.facultyName && !chosenFaculty)) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field tk={tk} label="Faculty name">
+                        <TextInput tk={tk} value={form.facultyName} onChange={(v) => setField('facultyName', v)} placeholder="Faculty of Engineering" />
+                      </Field>
+                      <Field tk={tk} label="Faculty short name" hint="e.g. ENG">
+                        <TextInput tk={tk} value={form.facultyShort} onChange={(v) => setField('facultyShort', v.toUpperCase())} placeholder="ENG" />
+                      </Field>
+                    </div>
+                  )}
                 </div>
               )}
 
               {isAcademic && form.facultyName && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field tk={tk} label="Department name" required hint="e.g. Computer Science">
-                    <TextInput tk={tk} value={form.departmentName} onChange={(v) => setField('departmentName', v)} placeholder="Computer Science" />
+                <div className="space-y-4">
+                  <Field tk={tk} label="Your department" required hint="pick from the list, or choose Other">
+                    {chosenFaculty && !deptCustom ? (
+                      <CatalogPicker
+                        options={chosenFaculty.departments}
+                        value={form.departmentName}
+                        custom={false}
+                        placeholder="Choose your department"
+                        onPick={(c) => setForm((f) => ({ ...f, departmentName: c?.name || '', departmentShort: c?.short || '' }))}
+                        onCustom={() => { setDeptCustom(true); setForm((f) => ({ ...f, departmentName: '', departmentShort: '' })); }}
+                      />
+                    ) : (
+                      <TextInput tk={tk} value={form.departmentName} onChange={(v) => setField('departmentName', v)} placeholder="Computer Science" />
+                    )}
                   </Field>
-                  <Field tk={tk} label="Department short name" hint="e.g. CSC">
-                    <TextInput tk={tk} value={form.departmentShort} onChange={(v) => setField('departmentShort', v.toUpperCase())} placeholder="CSC" />
-                  </Field>
+                  {(deptCustom || !chosenFaculty) && (
+                    <Field tk={tk} label="Department short name" hint="e.g. CSC">
+                      <TextInput tk={tk} value={form.departmentShort} onChange={(v) => setField('departmentShort', v.toUpperCase())} placeholder="CSC" />
+                    </Field>
+                  )}
                 </div>
               )}
 

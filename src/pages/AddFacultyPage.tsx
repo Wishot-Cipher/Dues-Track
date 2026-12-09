@@ -33,6 +33,8 @@ import TrustBadge from '@/components/trust/TrustBadge';
 import AppLogo from '@/components/ui/Applogo';
 import { useThemeTokens, type ThemeTokens } from '@/hooks/useThemeTokens';
 import type { Organization, TrustLevel } from '@/types/multiTenant';
+import CatalogPicker from '@/components/ui/CatalogPicker';
+import { facultiesForSchool, matchFaculty } from '@/data/academicCatalog';
 
 export default function AddFacultyPage() {
   const t = useThemeTokens();
@@ -46,6 +48,8 @@ export default function AddFacultyPage() {
   const [shortName, setShortName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [custom, setCustom] = useState(false);
+  const [existingNames, setExistingNames] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,6 +59,10 @@ export default function AddFacultyPage() {
       const o = await organizationService.getBySlug(orgSlug);
       if (cancelled) return;
       setOrg(o);
+      if (o) {
+        const groups = await organizationService.getGroups(o.id);
+        if (!cancelled) setExistingNames(groups.filter((g) => g.kind === 'faculty').map((g) => g.name));
+      }
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -212,9 +220,25 @@ export default function AddFacultyPage() {
             </p>
           </div>
 
-          <Field t={t} label={`${unitLabel} name`} required>
-            <Input t={t} value={name} onChange={setName} placeholder="School of Engineering" required autoFocus />
-          </Field>
+          {unitLabel.toLowerCase() === 'faculty' && org && (
+            <Field t={t} label="Pick from the list" hint="most schools are already here">
+              <CatalogPicker
+                options={facultiesForSchool(org.short_name || org.name)}
+                value={matchFaculty(facultiesForSchool(org.short_name || org.name), name)?.name || ''}
+                custom={custom}
+                taken={existingNames}
+                placeholder="Choose a faculty"
+                onPick={(c) => { setCustom(false); setName(c?.name || ''); setShortName(c?.short || ''); }}
+                onCustom={() => { setCustom(true); setName(''); setShortName(''); }}
+              />
+            </Field>
+          )}
+
+          {(custom || unitLabel.toLowerCase() !== 'faculty' || name.length > 0) && (
+            <Field t={t} label={`${unitLabel} name`} required>
+              <Input t={t} value={name} onChange={setName} placeholder="School of Engineering" required />
+            </Field>
+          )}
 
           <Field t={t} label="Short name" hint="e.g. SOE — auto-generated if empty">
             <Input t={t} value={shortName} onChange={(v) => setShortName(v.toUpperCase())} placeholder="SOE" />
