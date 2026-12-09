@@ -100,6 +100,7 @@ export default function ResultCard({
         {!onDownload && <ChevronRight className="shrink-0" size={18} style={{ color: tk.textTer }} />}
       </button>
       <ResultsSheetActions
+        title={sheet.title}
         canEdit={canEdit}
         canRemove={canRemove}
         canReport={canReport}

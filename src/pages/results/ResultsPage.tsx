@@ -44,6 +44,8 @@ function requestedPeriod() {
     : null;
 }
 
+const PREVIEW_COUNT = 3;
+
 export default function ResultsPage() {
   const tk = useThemeTokens();
   const surface = tk.isLight ? '#FFFFFF' : '#1B100B';
@@ -64,6 +66,7 @@ export default function ResultsPage() {
   const [selected, setSelected] = useState({ level: '', session: '', semester: 1 });
   const [filter, setFilter] = useState<TypeFilter>('all');
   const [showArchived, setShowArchived] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [archivedCount, setArchivedCount] = useState(0);
   const [archiveSessionOpen, setArchiveSessionOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -144,6 +147,7 @@ export default function ResultsPage() {
 
   // A filter that no longer matches anything should not strand the user.
   useEffect(() => { setFilter('all'); }, [selected.level, selected.session, selected.semester]);
+  useEffect(() => { setExpanded(false); }, [selected.level, selected.session, selected.semester, filter, showArchived]);
 
   const openSheet = useCallback((sheetId: string) => go(`/results/${sheetId}`), [go]);
 
@@ -455,6 +459,7 @@ export default function ResultsPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium" style={{ color: tk.textSec }}>{formatPostedDate(latest.posted_at)}</span>
                     <ResultsSheetActions
+                      title={latest.title}
                       canEdit={canEditSheet(latest)}
                       canRemove={canEditSheet(latest)}
                       canReport={!latest.is_mine}
@@ -494,7 +499,7 @@ export default function ResultsPage() {
                 <p className="px-1 text-[10.5px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>
                   {showArchived ? 'Archived results' : filter === 'all' ? 'More from this semester' : `${FILTERS.find((item) => item.id === filter)?.label} sheets`} · {rest.length}
                 </p>
-                {rest.map((sheet, index) => (
+                {(expanded ? rest : rest.slice(0, PREVIEW_COUNT)).map((sheet, index) => (
                   <ResultCard
                     key={sheet.id}
                     sheet={sheet}
@@ -513,6 +518,18 @@ export default function ResultsPage() {
                     onArchive={() => void archiveSheet(sheet)}
                   />
                 ))}
+                {rest.length > PREVIEW_COUNT && (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((value) => !value)}
+                    aria-expanded={expanded}
+                    className="mx-auto flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold"
+                    style={{ background: surface, color: warmText, border: `1px solid ${tk.cardBorder}` }}
+                  >
+                    {expanded ? 'Show less' : `View ${rest.length - PREVIEW_COUNT} more`}
+                    <ChevronDown size={16} style={{ transform: expanded ? 'rotate(180deg)' : undefined, transition: 'transform .2s' }} />
+                  </button>
+                )}
               </section>
             )}
           </>
