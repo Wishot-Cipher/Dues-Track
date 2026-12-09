@@ -65,7 +65,7 @@ export default function ResultViewerPage() {
     try {
       const [nextContext, list] = await Promise.all([
         resultsService.context(groupId),
-        resultsService.list(groupId),
+        resultsService.list(groupId, { archived: 'all' }), // archived sheets stay openable
       ]);
       const row = list.sheets.find((item) => item.id === sheetId) || null;
       const { bytes, signed } = await fetchResultPdf(sheetId, 'view');
@@ -86,6 +86,7 @@ export default function ResultViewerPage() {
         posted_at: '',
         uploaded_by_name: null,
         is_mine: false,
+        archived_at: null,
       });
       setWatermarkReg(signed.watermark.reg || user?.member_id || '');
       setDocument(pdf);

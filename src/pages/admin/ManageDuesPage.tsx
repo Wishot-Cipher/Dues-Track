@@ -55,6 +55,7 @@ interface PaymentType {
   late_fee_per_day?: number | null
   is_active: boolean
   is_public: boolean
+  archived_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -134,7 +135,7 @@ export default function ManageDuesPage() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all')
+  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive' | 'archived'>('all')
   const [filterCategory, setFilterCategory] = useState<string>('all')
   // Pagination — keeps the page responsive as the dues catalogue
   // grows. perPage is conservative for mobile (renders ~25 cards
@@ -146,6 +147,7 @@ export default function ManageDuesPage() {
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false)
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false)
   const [showEditConfirm, setShowEditConfirm] = useState(false)
   const [editingPaymentType, setEditingPaymentType] = useState<EditPaymentTypeForm | null>(null)
   const [selectedPaymentType, setSelectedPaymentType] = useState<PaymentType | null>(null)
@@ -186,7 +188,7 @@ export default function ManageDuesPage() {
           allow_partial, is_mandatory, deadline, target_levels, target_sections,
           icon, color, bank_name, account_name, account_number,
           accepts_paystack, accepts_manual, late_fee_per_day,
-          is_active, is_public, group_id, created_at, updated_at
+          is_active, is_public, group_id, archived_at, created_at, updated_at
         `)
         .order('created_at', { ascending: false })
       if (scope) {
@@ -202,7 +204,7 @@ export default function ManageDuesPage() {
       // Calculate stats
       const activeTypes = data?.filter(pt => pt.is_active) || []
       setStats({
-        total: data?.length || 0,
+        total: data?.filter(pt => !pt.archived_at).length || 0, // archived dues are not counted in scope
         active: activeTypes.length,
         totalAmount: activeTypes.reduce((sum, pt) => sum + (pt.amount || 0), 0)
       })
@@ -225,7 +227,7 @@ export default function ManageDuesPage() {
       const scope = getOrgScope();
       let updateQ = supabase
         .from('payment_types')
-        .update({ is_active: newStatus, updated_at: new Date().toISOString() })
+        .update({ is_active: newStatus, ...(newStatus ? { archived_at: null } : {}), updated_at: new Date().toISOString() })
         .eq('id', paymentType.id);
       if (scope) {
         updateQ = updateQ.eq('organization_id', scope.orgId);
@@ -239,6 +241,36 @@ export default function ManageDuesPage() {
       await loadPaymentTypes()
     } catch {
       showError('Failed to update payment type status')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  // Archive hides a due from the working list and keeps it inactive so nobody can pay it.
+  // Payments, receipts and audit history are untouched. Restoring leaves it inactive until you activate it.
+  async function handleArchive(paymentType: PaymentType, archive: boolean) {
+    try {
+      setActionLoading(true)
+      const scope = getOrgScope();
+      let updateQ = supabase
+        .from('payment_types')
+        .update(
+          archive
+            ? { archived_at: new Date().toISOString(), is_active: false, updated_at: new Date().toISOString() }
+            : { archived_at: null, updated_at: new Date().toISOString() },
+        )
+        .eq('id', paymentType.id);
+      if (scope) {
+        updateQ = updateQ.eq('organization_id', scope.orgId);
+        updateQ = updateQ.eq('group_id', scope.groupId);
+      }
+      const { error } = await updateQ;
+      if (error) throw error
+
+      success(archive ? 'Due archived. Find it under Status: Archived.' : 'Due restored. It is inactive until you activate it.')
+      await loadPaymentTypes()
+    } catch {
+      showError(archive ? 'Failed to archive this due' : 'Failed to restore this due')
     } finally {
       setActionLoading(false)
     }
@@ -373,9 +405,14 @@ export default function ManageDuesPage() {
     const matchesSearch = pt.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          pt.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          pt.category.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesStatus = filterStatus === 'all' ||
-                         (filterStatus === 'active' && pt.is_active) ||
-                         (filterStatus === 'inactive' && !pt.is_active)
+    // Archived dues are tucked away: they only show under the Archived filter.
+    const matchesStatus = filterStatus === 'archived'
+      ? Boolean(pt.archived_at)
+      : !pt.archived_at && (
+          filterStatus === 'all' ||
+          (filterStatus === 'active' && pt.is_active) ||
+          (filterStatus === 'inactive' && !pt.is_active)
+        )
     const matchesCategory = filterCategory === 'all' || pt.category === filterCategory
     return matchesSearch && matchesStatus && matchesCategory
   })
@@ -585,11 +622,12 @@ export default function ManageDuesPage() {
 
             <ProfessionalDropdown
               value={filterStatus}
-              onChange={(value) => { setFilterStatus(value as 'all' | 'active' | 'inactive'); setCurrentPage(1); }}
+              onChange={(value) => { setFilterStatus(value as 'all' | 'active' | 'inactive' | 'archived'); setCurrentPage(1); }}
               options={[
                 { value: 'all', label: 'All Status' },
                 { value: 'active', label: 'Active Only' },
-                { value: 'inactive', label: 'Inactive Only' }
+                { value: 'inactive', label: 'Inactive Only' },
+                { value: 'archived', label: 'Archived' },
               ]}
               placeholder="Status"
             />
@@ -769,16 +807,16 @@ export default function ManageDuesPage() {
                       <span
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0"
                         style={{
-                          background: pt.is_active ? `${tk.mint}18` : `${tk.danger}18`,
-                          color: pt.is_active ? tk.mint : tk.danger,
-                          border: `1px solid ${pt.is_active ? `${tk.mint}40` : `${tk.danger}40`}`,
+                          background: pt.archived_at ? `${tk.textSec}18` : pt.is_active ? `${tk.mint}18` : `${tk.danger}18`,
+                          color: pt.archived_at ? tk.textSec : pt.is_active ? tk.mint : tk.danger,
+                          border: `1px solid ${pt.archived_at ? `${tk.textSec}40` : pt.is_active ? `${tk.mint}40` : `${tk.danger}40`}`,
                         }}
                       >
                         <span
                           className="w-1.5 h-1.5 rounded-full"
-                          style={{ background: pt.is_active ? tk.mint : tk.danger }}
+                          style={{ background: pt.archived_at ? tk.textSec : pt.is_active ? tk.mint : tk.danger }}
                         />
-                        {pt.is_active ? 'Active' : 'Inactive'}
+                        {pt.archived_at ? 'Archived' : pt.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </div>
 
@@ -840,6 +878,18 @@ export default function ManageDuesPage() {
                       className="p-4 pt-3 space-y-2"
                       style={{ borderTop: `1px solid ${tk.cardBorder}` }}
                     >
+                      {pt.archived_at ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleArchive(pt, false)}
+                          disabled={actionLoading}
+                          className="w-full px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-[0.98] disabled:opacity-50"
+                          style={{ background: `${tk.mint}12`, color: tk.mint, border: `1px solid ${tk.mint}30` }}
+                        >
+                          Restore from archive
+                        </button>
+                      ) : (
+                      <>
                       <button
                         type="button"
                         onClick={() => {
@@ -856,6 +906,20 @@ export default function ManageDuesPage() {
                       >
                         {pt.is_active ? 'Deactivate payment type' : 'Activate payment type'}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPaymentType(pt)
+                          setShowArchiveConfirm(true)
+                        }}
+                        disabled={actionLoading}
+                        className="w-full px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-[0.98] disabled:opacity-50"
+                        style={{ background: 'transparent', color: tk.textSec, border: `1px solid ${tk.cardBorder}` }}
+                      >
+                        Archive due
+                      </button>
+                      </>
+                      )}
 
                       <div className="grid grid-cols-2 gap-2">
                         <button
@@ -1388,6 +1452,33 @@ export default function ManageDuesPage() {
             value: selectedPaymentType?.is_active
               ? 'Members can no longer submit payments toward this due. Existing payment records stay intact and can still be approved or rejected.'
               : 'The due reappears in member dashboards and they can submit payments toward it again.',
+          },
+        ]}
+      />
+
+      {/* Archive confirmation. */}
+      <ConfirmDialog
+        isOpen={showArchiveConfirm}
+        onClose={() => {
+          setShowArchiveConfirm(false)
+          setSelectedPaymentType(null)
+        }}
+        onConfirm={() => {
+          if (selectedPaymentType) {
+            void handleArchive(selectedPaymentType, true)
+            setShowArchiveConfirm(false)
+          }
+        }}
+        title="Archive this due"
+        subtitle="Nothing is deleted."
+        type="info"
+        confirmText="Archive"
+        cancelText="Cancel"
+        rows={[
+          { label: 'Action', value: `Archive "${selectedPaymentType?.title || 'due'}"` },
+          {
+            label: 'Impact',
+            value: 'It leaves the main list and members can no longer pay it. Payments, receipts and reports stay intact. You can restore it from Status: Archived.',
           },
         ]}
       />

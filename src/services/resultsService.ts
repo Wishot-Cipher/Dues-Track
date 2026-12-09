@@ -61,6 +61,7 @@ export interface ResultSheet {
   posted_at: string;
   uploaded_by_name: string | null;
   is_mine: boolean;
+  archived_at: string | null;
 }
 
 export type ResultReportCategory = 'incorrect_results' | 'inappropriate_content';
@@ -137,9 +138,15 @@ export const resultsService = {
   },
   list(
     groupId: string,
-    filters: { level?: string; semester?: number; session?: string } = {},
+    filters: { level?: string; semester?: number; session?: string; archived?: 'active' | 'archived' | 'all' } = {},
   ) {
-    return request<{ ok: true; sheets: ResultSheet[] }>('list', { groupId, ...filters });
+    return request<{ ok: true; sheets: ResultSheet[]; archived_count: number }>('list', { groupId, ...filters });
+  },
+  archive(sheetId: string, archive = true) {
+    return request<{ ok: true; archived: boolean }>('archive', { sheetId, archive });
+  },
+  archiveSession(groupId: string, session: string, archive = true) {
+    return request<{ ok: true; changed: number }>('archive-session', { groupId, session, archive });
   },
   signUpload(input: {
     groupId: string;

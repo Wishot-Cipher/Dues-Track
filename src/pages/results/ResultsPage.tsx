@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronDown, Download, FileText, HardDrive, Layers, Loader2, Lock, RefreshCw } from 'lucide-react';
+import { Archive, ArrowLeft, ArrowUpRight, ChevronDown, Download, FileText, HardDrive, Layers, Loader2, Lock, RefreshCw } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useAppNav } from '@/hooks/useAppNav';
 import { useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
@@ -63,6 +63,10 @@ export default function ResultsPage() {
   const [sheets, setSheets] = useState<ResultSheet[]>([]);
   const [selected, setSelected] = useState({ level: '', session: '', semester: 1 });
   const [filter, setFilter] = useState<TypeFilter>('all');
+  const [showArchived, setShowArchived] = useState(false);
+  const [archivedCount, setArchivedCount] = useState(0);
+  const [archiveSessionOpen, setArchiveSessionOpen] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [loadingContext, setLoadingContext] = useState(true);
   const [loadingSheets, setLoadingSheets] = useState(false);
   const [denied, setDenied] = useState(false);
@@ -122,15 +126,19 @@ export default function ResultsPage() {
     setLoadError(false);
     setLoadErrorMessage('');
     try {
-      const result = await resultsService.list(groupId, selected);
+      // The archive spans every period, so it is listed without the period filter.
+      const result = showArchived
+        ? await resultsService.list(groupId, { archived: 'archived' })
+        : await resultsService.list(groupId, selected);
       setSheets(result.sheets);
+      setArchivedCount(result.archived_count ?? 0);
     } catch (error) {
       setLoadError(true);
       setLoadErrorMessage(resultsErrorMessage(error, "Couldn't load results. Please try again."));
     } finally {
       setLoadingSheets(false);
     }
-  }, [context, groupId, selected]);
+  }, [context, groupId, selected, showArchived]);
 
   useEffect(() => { void loadSheets(); }, [loadSheets]);
 
@@ -148,8 +156,9 @@ export default function ResultsPage() {
     () => (filter === 'all' ? sheets : sheets.filter((sheet) => sheet.result_type === filter)),
     [filter, sheets],
   );
-  const latest = filter === 'all' ? visible[0] : undefined;
-  const rest = filter === 'all' ? visible.slice(1) : visible;
+  const showHero = filter === 'all' && !showArchived;
+  const latest = showHero ? visible[0] : undefined;
+  const rest = showHero ? visible.slice(1) : visible;
   const totalBytes = useMemo(() => sheets.reduce((sum, sheet) => sum + (sheet.size_bytes || 0), 0), [sheets]);
   const totalPages = useMemo(() => sheets.reduce((sum, sheet) => sum + (sheet.page_count || 0), 0), [sheets]);
 
@@ -188,6 +197,10 @@ export default function ResultsPage() {
     || context?.access.can_manage
     || context?.access.can_moderate,
   );
+  // Same people as the database allows: the rep or a class manager, or the uploader while they may still upload.
+  const canArchiveSheet = (sheet: ResultSheet) => Boolean(
+    (sheet.is_mine && context?.access.can_upload) || context?.access.can_manage,
+  );
   const remove = async () => {
     if (!removeSheet) return;
     setRemoving(true);
@@ -200,6 +213,31 @@ export default function ResultsPage() {
       toast.error(resultsErrorMessage(error, 'Could not remove this result.'));
     } finally {
       setRemoving(false);
+    }
+  };
+
+  const archiveSheet = async (sheet: ResultSheet) => {
+    const restoring = Boolean(sheet.archived_at);
+    try {
+      await resultsService.archive(sheet.id, !restoring);
+      toast.success(restoring ? 'Result restored to the main list.' : 'Result archived. Your class can still open it from Archived.');
+      await Promise.all([loadSheets(), loadContext()]);
+    } catch (error) {
+      toast.error(resultsErrorMessage(error, restoring ? 'Could not restore this result.' : 'Could not archive this result.'));
+    }
+  };
+  const archiveWholeSession = async () => {
+    if (!groupId || !selected.session) return;
+    setArchiving(true);
+    try {
+      const outcome = await resultsService.archiveSession(groupId, selected.session, true);
+      toast.success(outcome.changed === 1 ? '1 result archived.' : `${outcome.changed} results archived.`);
+      setArchiveSessionOpen(false);
+      await Promise.all([loadSheets(), loadContext()]);
+    } catch (error) {
+      toast.error(resultsErrorMessage(error, 'Could not archive this session.'));
+    } finally {
+      setArchiving(false);
     }
   };
 
@@ -260,7 +298,8 @@ export default function ResultsPage() {
           </div>
         </header>
 
-        {/* Period controls */}
+        {/* Period controls (the archive spans all periods) */}
+        {!showArchived && (
         <div className="results-rise flex gap-2" style={{ animationDelay: '40ms' }}>
           <button
             type="button"
@@ -293,6 +332,30 @@ export default function ResultsPage() {
             })}
           </div>
         </div>
+        )}
+
+        {/* Archive controls */}
+        {showArchived ? (
+          <div className="results-rise flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }}>
+            <button type="button" onClick={() => setShowArchived(false)} className="flex h-9 items-center gap-1.5 rounded-xl px-2 text-sm font-bold" style={{ color: warmText }}>
+              <ArrowLeft size={16} /> Back to results
+            </button>
+            <span className="text-xs" style={{ color: tk.textSec }}>Archived results stay open to your class</span>
+          </div>
+        ) : (archivedCount > 0 || (context.access.can_manage && sheets.length > 0)) && !loadError ? (
+          <div className="results-rise flex flex-wrap gap-2">
+            {archivedCount > 0 && (
+              <button type="button" onClick={() => setShowArchived(true)} className="flex h-10 items-center gap-2 rounded-xl px-3.5 text-[13px] font-semibold" style={{ background: surface, color: tk.text, border: `1px solid ${tk.cardBorder}` }}>
+                <Archive size={15} /> Archived · {archivedCount}
+              </button>
+            )}
+            {context.access.can_manage && sheets.length > 0 && selected.session && (
+              <button type="button" onClick={() => setArchiveSessionOpen(true)} className="flex h-10 items-center gap-2 rounded-xl px-3.5 text-[13px] font-semibold" style={{ background: surface, color: tk.textSec, border: `1px solid ${tk.cardBorder}` }}>
+                <Archive size={15} /> Archive {selected.session}
+              </button>
+            )}
+          </div>
+        ) : null}
 
         {/* Stat strip */}
         {sheets.length > 0 && !loadError && (
@@ -350,12 +413,23 @@ export default function ResultsPage() {
             {[0, 1].map((item) => <div key={item} className="h-[88px] animate-pulse rounded-[22px]" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }} />)}
           </div>
         ) : sheets.length === 0 ? (
-          <ResultsEmpty
-            title={context.periods.length === 0 ? 'No results yet' : `Nothing posted for ${selected.level} · ${formatSemester(selected.semester)}`}
-            description={context.periods.length === 0
-              ? 'You will get a notification the moment your class rep posts results.'
-              : 'Your class rep has not posted this yet. Try another period above.'}
-          />
+          showArchived ? (
+            <ResultsEmpty title="Nothing archived" description="Results your class rep archives will be kept here." />
+          ) : (
+            <>
+              <ResultsEmpty
+                title={context.periods.length === 0 ? 'No results yet' : `Nothing posted for ${selected.level} · ${formatSemester(selected.semester)}`}
+                description={context.periods.length === 0
+                  ? 'You will get a notification the moment your class rep posts results.'
+                  : 'Your class rep has not posted this yet. Try another period above.'}
+              />
+              {archivedCount > 0 && (
+                <button type="button" onClick={() => setShowArchived(true)} className="mx-auto flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold" style={{ background: surface, color: tk.text, border: `1px solid ${tk.cardBorder}` }}>
+                  <Archive size={15} /> View {archivedCount} archived
+                </button>
+              )}
+            </>
+          )
         ) : (
           <>
             {latest && (
@@ -384,9 +458,11 @@ export default function ResultsPage() {
                       canEdit={canEditSheet(latest)}
                       canRemove={canEditSheet(latest)}
                       canReport={!latest.is_mine}
+                      canArchive={canArchiveSheet(latest)}
                       onEdit={() => setEditSheet(latest)}
                       onRemove={() => setRemoveSheet(latest)}
                       onReport={() => setReportSheet(latest)}
+                      onArchive={() => void archiveSheet(latest)}
                     />
                   </div>
                 </div>
@@ -416,7 +492,7 @@ export default function ResultsPage() {
             {rest.length > 0 && (
               <section className="space-y-2.5">
                 <p className="px-1 text-[10.5px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>
-                  {filter === 'all' ? 'More from this semester' : `${FILTERS.find((item) => item.id === filter)?.label} sheets`} · {rest.length}
+                  {showArchived ? 'Archived results' : filter === 'all' ? 'More from this semester' : `${FILTERS.find((item) => item.id === filter)?.label} sheets`} · {rest.length}
                 </p>
                 {rest.map((sheet, index) => (
                   <ResultCard
@@ -427,11 +503,14 @@ export default function ResultsPage() {
                     canEdit={canEditSheet(sheet)}
                     canRemove={canEditSheet(sheet)}
                     canReport={!sheet.is_mine}
+                    canArchive={canArchiveSheet(sheet)}
+                    showPeriod={showArchived}
                     onOpen={() => openSheet(sheet.id)}
                     onDownload={() => void download(sheet)}
                     onEdit={() => setEditSheet(sheet)}
                     onRemove={() => setRemoveSheet(sheet)}
                     onReport={() => setReportSheet(sheet)}
+                    onArchive={() => void archiveSheet(sheet)}
                   />
                 ))}
               </section>
@@ -520,6 +599,16 @@ export default function ResultsPage() {
         type="warning"
         confirmText="Remove result"
         busy={removing}
+      />
+      <ConfirmDialog
+        isOpen={archiveSessionOpen}
+        onClose={() => { if (!archiving) setArchiveSessionOpen(false); }}
+        onConfirm={() => { void archiveWholeSession(); }}
+        title={`Archive all ${selected.session} results?`}
+        message="Every result from this session moves to Archived. Your class can still open and download them, and you can restore them any time."
+        type="info"
+        confirmText="Archive session"
+        busy={archiving}
       />
     </div>
   );

@@ -6,23 +6,29 @@ interface ResultsSheetActionsProps {
   canEdit?: boolean;
   canRemove?: boolean;
   canReport?: boolean;
+  canArchive?: boolean;
+  archived?: boolean;
   onEdit?: () => void;
   onRemove?: () => void;
   onReport?: () => void;
+  onArchive?: () => void;
 }
 
 export default function ResultsSheetActions({
   canEdit = false,
   canRemove = false,
   canReport = false,
+  canArchive = false,
+  archived = false,
   onEdit,
   onRemove,
   onReport,
+  onArchive,
 }: ResultsSheetActionsProps) {
   const tk = useThemeTokens();
   const [open, setOpen] = useState(false);
   const surface = tk.isLight ? '#FFFFFF' : '#1B100B';
-  if (!canEdit && !canRemove && !canReport) return null;
+  if (!canEdit && !canRemove && !canReport && !canArchive) return null;
 
   const action = (label: string, handler?: () => void, danger = false) => (
     <button
@@ -64,6 +70,7 @@ export default function ResultsSheetActions({
           style={{ background: surface, border: `1px solid ${tk.cardBorder}` }}
         >
           {canEdit && action('Edit result', onEdit)}
+          {canArchive && action(archived ? 'Restore from archive' : 'Archive result', onArchive)}
           {canRemove && action('Remove result', onRemove, true)}
           {canReport && action('Report result', onReport)}
         </div>

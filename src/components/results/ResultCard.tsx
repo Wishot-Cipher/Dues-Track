@@ -1,6 +1,6 @@
 import { ChevronRight, Download, Loader2 } from 'lucide-react';
 import type { ResultSheet } from '@/services/resultsService';
-import { formatPostedDate, formatResultBytes, formatResultType } from '@/utils/resultsFormat';
+import { formatPostedDate, formatResultBytes, formatResultType, formatSemester } from '@/utils/resultsFormat';
 import { useThemeTokens } from '@/hooks/useThemeTokens';
 import ResultsSheetActions from '@/components/results/ResultsSheetActions';
 
@@ -11,11 +11,15 @@ interface ResultCardProps {
   canEdit?: boolean;
   canRemove?: boolean;
   canReport?: boolean;
+  canArchive?: boolean;
+  /** Show level, session and semester (used in the archive, which spans periods). */
+  showPeriod?: boolean;
   onOpen: () => void;
   onDownload?: () => void;
   onEdit?: () => void;
   onRemove?: () => void;
   onReport?: () => void;
+  onArchive?: () => void;
 }
 
 const TYPE_ACCENT: Record<ResultSheet['result_type'], 'primary' | 'mint' | 'blue' | 'purple' | 'amber'> = {
@@ -39,8 +43,8 @@ function splitTitle(sheet: ResultSheet) {
 }
 
 export default function ResultCard({
-  sheet, index = 0, downloading, canEdit, canRemove, canReport,
-  onOpen, onDownload, onEdit, onRemove, onReport,
+  sheet, index = 0, downloading, canEdit, canRemove, canReport, canArchive, showPeriod,
+  onOpen, onDownload, onEdit, onRemove, onReport, onArchive,
 }: ResultCardProps) {
   const tk = useThemeTokens();
   const cardSurface = tk.isLight ? '#FFFFFF' : '#1B100B';
@@ -89,7 +93,7 @@ export default function ResultCard({
           </span>
           <span className="mt-1 block truncate text-[15.5px] font-semibold tracking-[-0.005em]" style={{ color: tk.text }}>{name}</span>
           <span className="mt-1 block truncate text-xs" style={{ color: tk.textSec }}>
-            {sheet.page_count ?? '?'} {sheet.page_count === 1 ? 'page' : 'pages'} · {formatResultBytes(sheet.size_bytes)}
+            {showPeriod ? `${sheet.level} · ${sheet.session_label} · ${formatSemester(sheet.semester)} · ` : ''}{sheet.page_count ?? '?'} {sheet.page_count === 1 ? 'page' : 'pages'} · {formatResultBytes(sheet.size_bytes)}
             {sheet.posted_at ? ` · ${formatPostedDate(sheet.posted_at)}` : ''}
           </span>
         </span>
@@ -99,9 +103,12 @@ export default function ResultCard({
         canEdit={canEdit}
         canRemove={canRemove}
         canReport={canReport}
+        canArchive={canArchive}
+        archived={Boolean(sheet.archived_at)}
         onEdit={onEdit}
         onRemove={onRemove}
         onReport={onReport}
+        onArchive={onArchive}
       />
       {onDownload && (
         <button
