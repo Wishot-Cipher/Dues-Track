@@ -7,6 +7,9 @@ import {
 } from '@/services/resultsService';
 import { compressResultFiles, ResultsCompressionError, type CompressedResults, type CompressionProgress } from '@/utils/resultsCompress';
 import { formatAcademicSessionInput, validAcademicSession } from '@/utils/resultsFormat';
+import {
+  COURSE_NAME_MAX, cleanCourseName, composeSheetTitle, normalizeCourseCode, splitSheetTitle, validCourseCode,
+} from '@/utils/resultsCourse';
 import { resultsErrorMessage } from '@/utils/resultsErrors';
 import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 
@@ -33,8 +36,10 @@ export default function ResultsEditDialog({ sheet, levels, onClose, onSaved }: R
   const controlSurface = tk.isLight ? '#F6F1EA' : '#2A1B14';
   const accentSurface = tk.isLight ? '#FFF1E5' : '#44220F';
   const fileInput = useRef<HTMLInputElement>(null);
-  const [title, setTitle] = useState(sheet.title);
-  const [courseCode, setCourseCode] = useState(sheet.course_code || '');
+  // Older sheets keep the code inside the title; split it so each part lands in its own box.
+  const initialCourse = useMemo(() => splitSheetTitle(sheet.title, sheet.course_code), [sheet.title, sheet.course_code]);
+  const [courseCode, setCourseCode] = useState(initialCourse.code);
+  const [courseName, setCourseName] = useState(initialCourse.name);
   const [level, setLevel] = useState(sheet.level);
   const [semester, setSemester] = useState(sheet.semester);
   const [session, setSession] = useState(sheet.session_label);
@@ -50,16 +55,25 @@ export default function ResultsEditDialog({ sheet, levels, onClose, onSaved }: R
     [levels, sheet.level],
   );
   const inputStyle = { background: fieldSurface, color: tk.text, border: `1px solid ${tk.inputBorder}` };
+  const codeNow = normalizeCourseCode(courseCode);
+  const codeInvalid = Boolean(courseCode.trim()) && !validCourseCode(codeNow);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
-    if (title.trim().length < 2 || title.trim().length > 160) {
-      setError('Title must be between 2 and 160 characters.');
+    const code = normalizeCourseCode(courseCode);
+    const name = cleanCourseName(courseName);
+    const title = composeSheetTitle(code, name);
+    if (code && !validCourseCode(code)) {
+      setError('Use a course code with letters and numbers, like EEE 301.');
       return;
     }
-    if (courseCode.trim().length > 20) {
-      setError('Course code must be 20 characters or fewer.');
+    if (title.length < 2) {
+      setError('Add a course code or a course title.');
+      return;
+    }
+    if (name.length > COURSE_NAME_MAX || title.length > 160) {
+      setError(`Course title must be ${COURSE_NAME_MAX} characters or fewer.`);
       return;
     }
     if (!validAcademicSession(session)) {
@@ -88,8 +102,8 @@ export default function ResultsEditDialog({ sheet, levels, onClose, onSaved }: R
         }
         const result = await resultsService.updateSheet({
           sheetId: sheet.id,
-          title: title.trim(),
-          courseCode: courseCode.trim() || null,
+          title,
+          courseCode: code || null,
           level,
           semester,
           session,
@@ -108,8 +122,8 @@ export default function ResultsEditDialog({ sheet, levels, onClose, onSaved }: R
       } else {
         await resultsService.updateSheet({
           sheetId: sheet.id,
-          title: title.trim(),
-          courseCode: courseCode.trim() || null,
+          title,
+          courseCode: code || null,
           level,
           semester,
           session,
@@ -151,14 +165,21 @@ export default function ResultsEditDialog({ sheet, levels, onClose, onSaved }: R
         </div>
 
         <div className="grid gap-3">
-          <label className="text-xs font-semibold" style={{ color: tk.textSec }}>
-            Title
-            <input required minLength={2} maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl px-3 text-sm" style={inputStyle} />
-          </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs font-semibold" style={{ color: tk.textSec }}>
               Course code
-              <input maxLength={20} value={courseCode} onChange={(event) => setCourseCode(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl px-3 text-sm" style={inputStyle} />
+              <input
+                maxLength={20}
+                value={courseCode}
+                onChange={(event) => setCourseCode(event.target.value.toUpperCase())}
+                onBlur={() => setCourseCode(normalizeCourseCode(courseCode))}
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="EEE 301"
+                className="mt-1.5 h-11 w-full rounded-xl px-3 text-sm font-bold tracking-[.04em]"
+                style={inputStyle}
+              />
             </label>
             <div className="text-xs font-semibold" style={{ color: tk.textSec }}>
               Level
@@ -172,6 +193,11 @@ export default function ResultsEditDialog({ sheet, levels, onClose, onSaved }: R
               </div>
             </div>
           </div>
+          {codeInvalid && <p className="-mt-1 text-xs font-medium" style={{ color: tk.danger }}>Use letters and numbers, like EEE 301.</p>}
+          <label className="text-xs font-semibold" style={{ color: tk.textSec }}>
+            Course title <span className="font-normal">(optional)</span>
+            <input maxLength={COURSE_NAME_MAX} value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Circuit Theory II" className="mt-1.5 h-11 w-full rounded-xl px-3 text-sm" style={inputStyle} />
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <div className="text-xs font-semibold" style={{ color: tk.textSec }}>
               Semester
