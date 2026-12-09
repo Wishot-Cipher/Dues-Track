@@ -8,6 +8,7 @@ import {
 import { compressResultFiles, ResultsCompressionError, type CompressedResults, type CompressionProgress } from '@/utils/resultsCompress';
 import { formatAcademicSessionInput, validAcademicSession } from '@/utils/resultsFormat';
 import { resultsErrorMessage } from '@/utils/resultsErrors';
+import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 
 interface ResultsEditDialogProps {
   sheet: ResultSheet;
@@ -159,26 +160,41 @@ export default function ResultsEditDialog({ sheet, levels, onClose, onSaved }: R
               Course code
               <input maxLength={20} value={courseCode} onChange={(event) => setCourseCode(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl px-3 text-sm" style={inputStyle} />
             </label>
-            <label className="text-xs font-semibold" style={{ color: tk.textSec }}>
+            <div className="text-xs font-semibold" style={{ color: tk.textSec }}>
               Level
-              <select value={level} onChange={(event) => setLevel(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl px-3 text-sm" style={inputStyle}>
-                {availableLevels.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
+              <div className="mt-1.5">
+                <ProfessionalDropdown
+                  value={level}
+                  onChange={(next) => setLevel(String(next))}
+                  options={availableLevels.map((item) => ({ value: item, label: item }))}
+                  placeholder="Level"
+                />
+              </div>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs font-semibold" style={{ color: tk.textSec }}>
+            <div className="text-xs font-semibold" style={{ color: tk.textSec }}>
               Semester
-              <select value={semester} onChange={(event) => setSemester(Number(event.target.value))} className="mt-1.5 h-11 w-full rounded-xl px-3 text-sm" style={inputStyle}>
-                {[1, 2, 3].map((item) => <option key={item} value={item}>{item === 1 ? 'First' : item === 2 ? 'Second' : 'Third'}</option>)}
-              </select>
-            </label>
-            <label className="text-xs font-semibold" style={{ color: tk.textSec }}>
+              <div className="mt-1.5">
+                <ProfessionalDropdown
+                  value={String(semester)}
+                  onChange={(next) => setSemester(Number(next))}
+                  options={[1, 2, 3].map((item) => ({ value: String(item), label: item === 1 ? 'First' : item === 2 ? 'Second' : 'Third' }))}
+                  placeholder="Semester"
+                />
+              </div>
+            </div>
+            <div className="text-xs font-semibold" style={{ color: tk.textSec }}>
               Result type
-              <select value={resultType} onChange={(event) => setResultType(event.target.value as ResultSheet['result_type'])} className="mt-1.5 h-11 w-full rounded-xl px-3 text-sm" style={inputStyle}>
-                {TYPES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-              </select>
-            </label>
+              <div className="mt-1.5">
+                <ProfessionalDropdown
+                  value={resultType}
+                  onChange={(next) => setResultType(String(next) as ResultSheet['result_type'])}
+                  options={TYPES.map((item) => ({ value: item.id, label: item.label }))}
+                  placeholder="Result type"
+                />
+              </div>
+            </div>
           </div>
           <label className="text-xs font-semibold" style={{ color: tk.textSec }}>
             Academic session

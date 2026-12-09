@@ -4,6 +4,7 @@ import { useThemeTokens } from '@/hooks/useThemeTokens';
 import { useToast } from '@/hooks/useToast';
 import { resultsService, type ResultReportCategory, type ResultSheet } from '@/services/resultsService';
 import { resultsErrorMessage } from '@/utils/resultsErrors';
+import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 
 interface ResultsReportDialogProps {
   sheet: ResultSheet;
@@ -59,19 +60,20 @@ export default function ResultsReportDialog({ sheet, onClose }: ResultsReportDia
           </button>
         </div>
 
-        <label className="mb-1.5 block text-xs font-semibold" style={{ color: tk.textSec }} htmlFor="results-report-category">
+        <p className="mb-1.5 block text-xs font-semibold" style={{ color: tk.textSec }}>
           What is the issue?
-        </label>
-        <select
-          id="results-report-category"
-          value={category}
-          onChange={(event) => setCategory(event.target.value as ResultReportCategory)}
-          className="mb-4 h-11 w-full rounded-xl px-3 text-sm"
-          style={{ background: fieldSurface, color: tk.text, border: `1px solid ${tk.inputBorder}` }}
-        >
-          <option value="incorrect_results">Incorrect or missing grades — send to class rep</option>
-          <option value="inappropriate_content">Inappropriate content — send to organization admins</option>
-        </select>
+        </p>
+        <div className="mb-4">
+          <ProfessionalDropdown
+            value={category}
+            onChange={(next) => setCategory(String(next) as ResultReportCategory)}
+            options={[
+              { value: 'incorrect_results', label: 'Incorrect or missing grades', description: 'Sent to your class rep' },
+              { value: 'inappropriate_content', label: 'Inappropriate content', description: 'Sent to organization admins' },
+            ]}
+            placeholder="What is the issue?"
+          />
+        </div>
 
         <label className="mb-1.5 block text-xs font-semibold" style={{ color: tk.textSec }} htmlFor="results-report-details">
           Details <span className="font-normal">(optional)</span>

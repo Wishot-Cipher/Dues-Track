@@ -30,6 +30,7 @@ import {
 import { Html5Qrcode } from "html5-qrcode";
 import Footer from "@/components/Footer";
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
+import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 
 // New multi-student QR format
 interface NewQRData {
@@ -1895,22 +1896,15 @@ const switchCamera = async (newCameraId: string) => {
                     {/* Camera Selector */}
                     {cameras.length > 1 && (
                       <div className="flex justify-center mb-4">
-                        <select
-                          value={selectedCamera}
-                          onChange={(e) => switchCamera(e.target.value)}
-                          className="px-4 py-2 rounded-lg text-sm"
-                          style={{
-                            background: 'rgba(255, 255, 255, 0.05)',
-                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                            color: 'white'
-                          }}
-                        >
-                          {cameras.map(cam => (
-                            <option key={cam.id} value={cam.id} style={{ background: '#1a1a1a' }}>
-                              {cam.label}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="w-full max-w-xs">
+                          <ProfessionalDropdown
+                            value={selectedCamera}
+                            onChange={(next) => switchCamera(String(next))}
+                            size="sm"
+                            options={cameras.map(cam => ({ value: cam.id, label: cam.label || 'Camera' }))}
+                            placeholder="Choose a camera"
+                          />
+                        </div>
                       </div>
                     )}
 

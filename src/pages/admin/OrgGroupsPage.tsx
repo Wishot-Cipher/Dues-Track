@@ -1288,19 +1288,17 @@ export default function OrgGroupsPage() {
               return (
                 <div>
                   <FL required>{orphanAction.kind === 'reparent' ? 'New parent' : 'Merge target'}</FL>
-                  <select
+                  <ProfessionalDropdown
                     value={orphanPickId}
-                    onChange={(e) => setOrphanPickId(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl text-white text-sm outline-none"
-                    style={{ background: tk.inputBg, border: `1px solid ${tk.inputBor}` }}
-                  >
-                    <option value="">— Pick one —</option>
-                    {options.map(g => (
-                      <option key={g.id} value={g.id}>
-                        {g.name} {g.short_name ? `(${g.short_name})` : ''} · {g.kind}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(next) => setOrphanPickId(String(next))}
+                    searchable
+                    options={options.map(g => ({
+                      value: g.id,
+                      label: `${g.name}${g.short_name ? ` (${g.short_name})` : ''}`,
+                      description: g.kind,
+                    }))}
+                    placeholder="Pick one"
+                  />
                 </div>
               )
             })()}

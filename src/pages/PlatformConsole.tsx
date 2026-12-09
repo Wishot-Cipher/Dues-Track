@@ -37,6 +37,7 @@ import { useToast } from '@/hooks/useToast';
 import { Communications } from '@/components/platform/PlatformComms';
 import Pagination from '@/components/ui/Pagination';
 import { usePagination } from '@/hooks/usePagination';
+import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 
 const naira = (kobo: number) => '₦' + Math.round((kobo || 0) / 100).toLocaleString();
 
@@ -724,15 +725,16 @@ function ClassPlanSelect({ groupId, initial }: { groupId: string; initial: strin
     setSaving(false);
   }
   return (
-    <select
-      value={plan}
-      disabled={saving}
-      onChange={(e) => change(e.target.value)}
-      title="This class's plan"
-      style={{ marginLeft: 'auto', flexShrink: 0, padding: '3px 6px', background: 'rgba(255,255,255,0.04)', border: `1px solid ${T.border}`, borderRadius: 6, color: T.text, fontSize: 11, textTransform: 'capitalize' }}
-    >
-      {['free', 'starter', 'pro', 'enterprise'].map((p) => <option key={p} value={p}>{p}</option>)}
-    </select>
+    <div title="This class's plan" style={{ marginLeft: 'auto', flexShrink: 0, minWidth: 120 }}>
+      <ProfessionalDropdown
+        value={plan}
+        disabled={saving}
+        onChange={(next) => change(String(next))}
+        size="sm"
+        options={['free', 'starter', 'pro', 'enterprise'].map((p) => ({ value: p, label: p.charAt(0).toUpperCase() + p.slice(1) }))}
+        placeholder="Plan"
+      />
+    </div>
   );
 }
 
@@ -804,16 +806,16 @@ function OrgCard({ o, busy, onToggle }: { o: OrgOverview; busy: boolean; onToggl
       {/* Billing plan — change without touching code. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
         <span style={{ fontSize: 11, color: T.textSec, flexShrink: 0 }}>Plan</span>
-        <select
-          value={plan}
-          disabled={savingPlan}
-          onChange={(e) => changePlan(e.target.value)}
-          style={{ flex: 1, padding: '6px 8px', background: 'rgba(255,255,255,0.03)', border: `1px solid ${T.border}`, borderRadius: 8, color: T.text, fontSize: 12, textTransform: 'capitalize' }}
-        >
-          {['free', 'starter', 'professional', 'enterprise'].map((p) => (
-            <option key={p} value={p}>{p}</option>
-          ))}
-        </select>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <ProfessionalDropdown
+            value={plan}
+            disabled={savingPlan}
+            onChange={(next) => changePlan(String(next))}
+            size="sm"
+            options={['free', 'starter', 'professional', 'enterprise'].map((p) => ({ value: p, label: p.charAt(0).toUpperCase() + p.slice(1) }))}
+            placeholder="Plan"
+          />
+        </div>
         {savingPlan && <Loader2 size={12} className="animate-spin" style={{ color: T.textSec, flexShrink: 0 }} />}
       </div>
 
