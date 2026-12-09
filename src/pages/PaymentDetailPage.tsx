@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   AlertCircle,
   CheckCircle,
-  CalendarDays,
   Info,
   TrendingUp,
   RefreshCw,
@@ -20,6 +19,7 @@ import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import GlassCard from "@/components/ui/GlassCard";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { formatCurrency } from "@/utils/formatters";
+import PaymentDueHeader from "@/components/payment/PaymentDueHeader";
 import { PrivacyMask } from '@/components/ui/PrivacyMask';
 import PaymentMethodSelector from "@/components/student/PaymentMethodSelector";
 import QRCodeGenerator from "@/components/student/QRCodeGenerator";
@@ -408,95 +408,20 @@ export default function PaymentDetailPage() {
           </motion.div>
 
           {/* ── Payment Type Info ── */}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-            <div
-              className="overflow-hidden rounded-3xl"
-              style={{
-                background: t.card,
-                border: `1px solid ${t.cardBorder}`,
-                boxShadow: `0 8px 24px ${t.primary}0A`,
-              }}
-            >
-              <div className="h-1" style={{ background: t.gradOrange }} />
-              <div className="p-4 sm:p-6">
-                <div className="flex items-start gap-3 sm:gap-5">
-                  <motion.div
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-2xl sm:h-14 sm:w-14 sm:rounded-2xl sm:text-3xl"
-                    style={{
-                      background: `${paymentType.color}14`,
-                      border: `1px solid ${paymentType.color}30`,
-                    }}
-                    whileHover={{ scale: 1.04 }}
-                  >
-                    {paymentType.icon}
-                  </motion.div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: t.primary }}>
-                        {paymentType.category || 'Payment due'}
-                      </p>
-                      {paymentType.allow_partial && (
-                        <span
-                          className="rounded-full px-2 py-0.5 text-[9px] font-semibold sm:py-1 sm:text-[10px]"
-                          style={{ background: `${t.mint}14`, color: t.mint, border: `1px solid ${t.mint}30` }}
-                        >
-                          Partial payments
-                        </span>
-                      )}
-                    </div>
-                    <h1 className="mt-1 break-words text-lg font-bold leading-tight tracking-tight sm:text-2xl" style={{ color: t.text }}>
-                      {paymentType.title}
-                    </h1>
-                    <p className="mt-1.5 max-w-2xl text-xs leading-5 sm:mt-2 sm:text-sm sm:leading-6" style={{ color: t.textSec }}>
-                      {paymentType.description}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div
-                    className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 sm:block sm:min-w-[190px] sm:rounded-2xl sm:p-4"
-                    style={{ background: t.primarySoft, border: `1px solid ${t.primaryRing}` }}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-semibold uppercase tracking-[0.1em] sm:text-[10px] sm:tracking-[0.12em]" style={{ color: t.textSec }}>
-                        {totalPaid > 0 ? 'Remaining balance' : 'Amount due'}
-                      </p>
-                      {totalPaid > 0 && (
-                        <p className="mt-0.5 text-[10px] sm:mt-1 sm:text-[11px]" style={{ color: t.textSec }}>
-                          {formatCurrency(totalPaid)} already approved
-                        </p>
-                      )}
-                    </div>
-                    <p className="shrink-0 text-lg font-bold tracking-tight sm:mt-1 sm:text-2xl" style={{ color: t.primary }}>
-                      <PrivacyMask>
-                        {formatCurrency(paymentOption === 'full' ? currentUserOutstanding : amount)}
-                      </PrivacyMask>
-                    </p>
-                  </div>
-
-                  {paymentType.deadline && (
-                    <div
-                      className="inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium"
-                      style={{
-                        background: isLight ? '#F7F3EF' : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${t.cardBorder}`,
-                        color: t.textSec,
-                      }}
-                    >
-                      <CalendarDays className="h-3.5 w-3.5 shrink-0" style={{ color: t.textTer }} />
-                      Due {new Date(paymentType.deadline).toLocaleDateString('en-NG', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </motion.div>
+          <PaymentDueHeader
+            t={t}
+            isLight={isLight}
+            title={paymentType.title}
+            description={paymentType.description}
+            icon={paymentType.icon}
+            color={paymentType.color}
+            category={paymentType.category}
+            deadline={paymentType.deadline}
+            allowPartial={paymentType.allow_partial}
+            amountDue={paymentOption === 'full' ? currentUserOutstanding : amount}
+            totalPaid={totalPaid}
+            totalPrice={paymentTypeAmount}
+          />
 
           {/* ── Payment Progress ── */}
           {(totalPaid > 0 || existingPayments.length > 0) && (
