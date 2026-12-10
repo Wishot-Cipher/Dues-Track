@@ -28,13 +28,18 @@ import {
   Shield, Zap, Globe, ChevronRight, Plus, CheckCircle,
   Sparkles, Lock, Rocket, Layers,
 } from 'lucide-react';
-import { APP_NAME, APP_TAGLINE } from '@/config/constants';
+import { APP_NAME } from '@/config/constants';
 import { organizationService } from '@/services/organizationService';
 import type { SearchResult } from '@/types/multiTenant';
 import TrustBadge from '@/components/trust/TrustBadge';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { useTheme, getDashboardTokens, type DashboardTokens } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
+import { trackFunnel } from '@/services/funnelTelemetry';
+
+/* Quick-pick schools so most visitors never have to type */
+const QUICK_SCHOOLS = ['UNN', 'UNILAG', 'UI', 'OAU', 'ABU', 'UNIBEN'];
+const PLACEHOLDER_EXAMPLES = ['UNN', 'University of Lagos', 'Mechanical Engineering 200L', 'Your church or club name'];
 
 /* ── Org type icons ───────────────────────────────────────────────────────── */
 const ORG_TYPE_ICONS: Record<string, React.ReactNode> = {
@@ -47,38 +52,6 @@ const ORG_TYPE_ICONS: Record<string, React.ReactNode> = {
   ngo: <Globe className="w-5 h-5" />,
   other: <Building2 className="w-5 h-5" />,
 };
-
-/* ── Cycling headline words ───────────────────────────────────────────────── */
-const CYCLE_WORDS = [
-  'Universities', 'Churches', 'Clubs',
-  'Cooperatives', 'Associations', 'NGOs',
-];
-
-function CyclingWord({ primary }: { primary: string }) {
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setIndex(i => (i + 1) % CYCLE_WORDS.length), 2600);
-    return () => clearInterval(id);
-  }, []);
-
-  return (
-    <span className="relative inline-block overflow-hidden" style={{ minWidth: '320px' }}>
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={CYCLE_WORDS[index]}
-          className="block"
-          style={{ color: primary }}
-          initial={{ y: 32, opacity: 0, filter: 'blur(6px)' }}
-          animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
-          exit={{ y: -32, opacity: 0, filter: 'blur(6px)' }}
-          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {CYCLE_WORDS[index]}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
 
 /* ── Floating activity nodes ──────────────────────────────────────────────── */
 interface FloatNode {
@@ -301,7 +274,17 @@ export default function LandingPage() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [slugInput, setSlugInput] = useState('');
   const [slugValid, setSlugValid] = useState<boolean | null>(null);
+  const [intent, setIntent] = useState<'member' | 'setup'>('member');
+  const [showDupe, setShowDupe] = useState(false);
+  const [exampleIndex, setExampleIndex] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+
+  useEffect(() => { trackFunnel('landing_view', {}, true); }, []);
+  useEffect(() => {
+    const id = window.setInterval(() => setExampleIndex((i) => (i + 1) % PLACEHOLDER_EXAMPLES.length), 2600);
+    return () => window.clearInterval(id);
+  }, []);
 
   /* ── Search ── */
   const handleSearch = async (query: string) => {
@@ -312,6 +295,7 @@ export default function LandingPage() {
     try {
       const results = await organizationService.searchUnified(query, { countryCode: 'NG' });
       setSearchResults(results);
+      trackFunnel(results.length ? 'landing_search_run' : 'landing_search_none', { results: results.length, length: query.length });
     } catch {
       setSearchResults([]);
     } finally {
@@ -320,8 +304,14 @@ export default function LandingPage() {
   };
 
   const handleResultClick = (r: SearchResult) => {
+    trackFunnel('landing_result_click', { kind: r.kind });
     if (r.kind === 'organization' && r.slug) navigate(`/${r.slug}/overview`);
     else if (r.kind === 'seed') navigate(`/bring-school?seed=${r.id}`);
+  };
+
+  const goSetup = (source: string) => {
+    trackFunnel('landing_create_click', { source });
+    navigate('/bring-school');
   };
 
   const handleSlugChange = (val: string) => {
@@ -520,38 +510,106 @@ export default function LandingPage() {
 
         {/* Headline */}
         <motion.div
-          className="text-center space-y-3 mb-5"
+          className="text-center space-y-3 mb-4"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.1 }}
         >
           <h1
-            className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.1] tracking-tight"
+            className="text-[2.1rem] sm:text-5xl lg:text-6xl font-extrabold leading-[1.1] tracking-tight"
             style={{ color: t.text }}
           >
-            Payment Management
+            Find your class.
             <br />
-            <span className="block mt-1">for</span>
+            <span style={{ color: t.primary }}>Pay your dues.</span>
           </h1>
-          <div className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.1] tracking-tight h-[1.2em] flex items-center justify-center">
-            <CyclingWord primary={t.primary} />
-          </div>
         </motion.div>
 
         <motion.p
-          className="text-base sm:text-lg max-w-xl text-center mb-10 leading-7"
+          className="text-base sm:text-lg max-w-xl text-center mb-8 leading-7"
           style={{ color: t.textSec }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          {APP_TAGLINE}. Track dues, manage expenses, and keep your community
-          financially organized — in minutes, not months.
+          Search your school below, open your class, and pay in under a minute. Receipts and records are kept for you.
         </motion.p>
+
+        {/* ── Who are you? ── */}
+        <motion.div
+          role="tablist"
+          aria-label="What do you want to do?"
+          className="w-full max-w-xl mb-5 grid grid-cols-2 gap-1.5 rounded-2xl p-1.5"
+          style={{ background: isLight ? 'rgba(15,7,3,0.05)' : 'rgba(255,255,255,0.05)', border: `1px solid ${t.cardBorder}` }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.32 }}
+        >
+          {([
+            { id: 'member', title: "I'm a member", sub: 'Find my class and pay' },
+            { id: 'setup', title: "I'm setting up", sub: 'Add my class or school' },
+          ] as const).map((option) => {
+            const active = intent === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setIntent(option.id);
+                  trackFunnel(option.id === 'member' ? 'landing_intent_member' : 'landing_intent_setup');
+                  if (option.id === 'member') window.setTimeout(() => searchInputRef.current?.focus(), 50);
+                }}
+                className="rounded-xl px-3 py-2.5 text-left transition-all"
+                style={active
+                  ? { background: t.gradOrange, color: '#fff', boxShadow: '0 6px 20px rgba(255,104,3,0.35)' }
+                  : { background: 'transparent', color: t.textSec }}
+              >
+                <span className="block text-sm font-extrabold">{option.title}</span>
+                <span className="block text-[11px] opacity-90">{option.sub}</span>
+              </button>
+            );
+          })}
+        </motion.div>
+
+        {intent === 'setup' && (
+          <motion.div
+            className="w-full max-w-xl rounded-2xl p-5 mb-6"
+            style={{ background: isLight ? 'rgba(255,255,255,0.92)' : 'rgba(26,14,9,0.9)', border: `1px solid ${t.cardBorder}` }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <p className="text-sm font-extrabold" style={{ color: t.text }}>Set up in about 2 minutes</p>
+            <ol className="mt-3 space-y-2 text-sm" style={{ color: t.textSec }}>
+              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>1</span> Pick your school (or add it)</li>
+              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>2</span> Choose your faculty and department</li>
+              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>3</span> Share the class link with your group</li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => {
+                if (searchResults.some((r) => r.kind === 'organization')) { setShowDupe(true); trackFunnel('landing_dupe_shown'); return; }
+                goSetup('intent_card');
+              }}
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl font-bold text-white"
+              style={{ background: t.gradOrange, boxShadow: '0 8px 28px rgba(255,104,3,0.35)' }}
+            >
+              Start setup <ArrowRight className="w-4 h-4" />
+            </button>
+            <p className="mt-3 text-center text-xs" style={{ color: t.textTer }}>
+              Just a student?{' '}
+              <button type="button" className="font-bold underline" style={{ color: t.primary }} onClick={() => setIntent('member')}>
+                Find your class instead
+              </button>
+              . Your class rep usually sends a link, so you don't need to set anything up.
+            </p>
+          </motion.div>
+        )}
 
         {/* ── Search box ── */}
         <motion.div
-          className="w-full max-w-xl mb-3 relative"
+          className={`w-full max-w-xl mb-3 relative ${intent === 'member' ? '' : 'hidden'}`}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.35 }}
@@ -565,6 +623,9 @@ export default function LandingPage() {
             transition={{ duration: 0.25 }}
           />
 
+          <label htmlFor="pvx-school-search" className="mb-2 block text-sm font-bold" style={{ color: t.text }}>
+            Step 1 · Search your school, church or club
+          </label>
           <div className="relative">
             {/* Pulse glow on focus */}
             <AnimatePresence>
@@ -589,13 +650,17 @@ export default function LandingPage() {
                 <Search className="w-5 h-5" />
               </motion.div>
               <input
-                type="text"
-                placeholder="Search for your organization…"
+                id="pvx-school-search"
+                ref={searchInputRef}
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                placeholder={`Try: ${PLACEHOLDER_EXAMPLES[exampleIndex]}`}
                 value={searchQuery}
                 onChange={e => handleSearch(e.target.value)}
-                onFocus={() => setSearchFocused(true)}
+                onFocus={() => { setSearchFocused(true); trackFunnel('landing_search_focus', {}, true); }}
                 onBlur={() => setSearchFocused(false)}
-                className="pvx-search-input flex-1 bg-transparent pl-3 pr-4 py-4 text-base outline-none"
+                className="pvx-search-input min-w-0 flex-1 bg-transparent pl-3 pr-2 py-5 text-base sm:text-lg outline-none"
                 style={{
                   color: t.text,
                   caretColor: t.primary,
@@ -616,7 +681,33 @@ export default function LandingPage() {
                   </motion.div>
                 )}
               </AnimatePresence>
+              <button
+                type="button"
+                onClick={() => { if (searchQuery.length >= 2) handleSearch(searchQuery); else searchInputRef.current?.focus(); }}
+                className="m-2 flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-white sm:px-5"
+                style={{ background: t.gradOrange }}
+              >
+                Search
+              </button>
             </div>
+
+            {/* Quick picks: most people never need to type */}
+            {!hasSearched && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold" style={{ color: t.textTer }}>Popular:</span>
+                {QUICK_SCHOOLS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => { trackFunnel('landing_chip_click'); setSearchQuery(name); handleSearch(name); searchInputRef.current?.focus(); }}
+                    className="rounded-full px-3.5 py-1.5 text-xs font-bold"
+                    style={{ background: `${t.primary}12`, color: t.primary, border: `1px solid ${t.primary}30` }}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Dropdown results */}
             <AnimatePresence>
@@ -695,7 +786,7 @@ export default function LandingPage() {
                         that isn't listed yet, you can add it.
                       </div>
                       <motion.button
-                        onClick={() => navigate(`/bring-school?name=${encodeURIComponent(searchQuery)}`)}
+                        onClick={() => { trackFunnel('landing_create_click', { source: 'no_results' }); navigate(`/bring-school?name=${encodeURIComponent(searchQuery)}`); }}
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
                         style={{
                           color: t.primary,
@@ -706,7 +797,7 @@ export default function LandingPage() {
                         whileTap={{ scale: 0.97 }}
                       >
                         <Plus className="w-4 h-4" />
-                        My organization isn't here →
+                        I can't find mine, add it →
                       </motion.button>
                     </div>
                   )}
@@ -725,7 +816,7 @@ export default function LandingPage() {
         >
           <div className="flex-1 h-px" style={{ background: t.cardBorder }} />
           <span className="text-xs font-medium" style={{ color: t.textTer }}>
-            or enter your org link
+            or paste your class link
           </span>
           <div className="flex-1 h-px" style={{ background: t.cardBorder }} />
         </motion.div>
@@ -756,7 +847,7 @@ export default function LandingPage() {
                 className="pl-3.5 text-sm font-medium shrink-0 select-none"
                 style={{ color: t.textTer }}
               >
-                payvexo.com/
+                payvexo.ng/
               </span>
               <input
                 name="slug"
@@ -920,17 +1011,16 @@ export default function LandingPage() {
           transition={{ duration: 0.5 }}
         >
           <p className="text-sm" style={{ color: t.textTer }}>
-            Ready to get your organization set up?
+            Are you a class rep, exec or admin?
           </p>
           <motion.button
             onClick={() => {
               if (searchResults.some(r => r.kind === 'organization')) {
-                const confirmed = window.confirm(
-                  `We found existing organizations matching your search. Are you sure you want to create a new one instead of joining an existing one?\n\nCreating a duplicate splits your members across two organizations.`
-                );
-                if (!confirmed) return;
+                setShowDupe(true);
+                trackFunnel('landing_dupe_shown');
+                return;
               }
-              navigate('/bring-school');
+              goSetup('bottom_cta');
             }}
             className="px-8 py-4 rounded-2xl text-white font-bold text-base relative overflow-hidden"
             style={{
@@ -940,23 +1030,63 @@ export default function LandingPage() {
             whileHover={{ scale: 1.05, boxShadow: '0 14px 50px rgba(255,104,3,0.55)' }}
             whileTap={{ scale: 0.97 }}
           >
-            {/* Shimmer sweep */}
-            <motion.div
-              className="absolute inset-0 pointer-events-none"
-              style={{ background: 'linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.18) 50%, transparent 65%)' }}
-              initial={{ x: '-100%' }}
-              whileHover={{ x: '100%' }}
-              transition={{ duration: 0.55, ease: 'easeInOut' }}
-            />
             <span className="relative flex items-center gap-2">
-              Get Started — It's Free
+              Set up my class or school
               <ArrowRight className="w-5 h-5" />
             </span>
           </motion.button>
           <p className="text-xs" style={{ color: t.textTer }}>
-            No credit card required · 14-day free trial · Cancel anytime
+            Free to start · takes about 2 minutes · students don't need to do this
           </p>
         </motion.div>
+
+        {/* ── Inline duplicate check (replaces the browser popup) ── */}
+        <AnimatePresence>
+          {showDupe && (
+            <motion.div
+              role="dialog"
+              aria-label="Is your organization already here?"
+              className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setShowDupe(false)}
+            >
+              <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(3px)' }} />
+              <motion.div
+                className="relative w-full max-w-md rounded-t-[28px] p-5 sm:rounded-[28px]"
+                style={{ background: isLight ? '#fff' : '#1A0E09', border: `1px solid ${t.cardBorder}` }}
+                initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <p className="text-lg font-extrabold" style={{ color: t.text }}>Is it one of these?</p>
+                <p className="mt-1 text-sm" style={{ color: t.textSec }}>
+                  These are already on Payvexo. Joining one keeps everyone in the same place.
+                </p>
+                <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
+                  {searchResults.filter((r) => r.kind === 'organization').slice(0, 5).map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => { trackFunnel('landing_dupe_joined'); handleResultClick(r); }}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left"
+                      style={{ background: `${t.primary}10`, border: `1px solid ${t.primary}28`, color: t.text }}
+                    >
+                      <span className="min-w-0 truncate text-sm font-bold">{r.name}</span>
+                      <span className="shrink-0 text-xs font-bold" style={{ color: t.primary }}>Open →</span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setShowDupe(false); goSetup('dupe_skip'); }}
+                  className="mt-4 w-full rounded-xl py-3 text-sm font-semibold"
+                  style={{ color: t.textSec, border: `1px solid ${t.cardBorder}` }}
+                >
+                  No, mine isn't listed. Create a new one
+                </button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
       {/* ═══════ FOOTER ═══════ */}

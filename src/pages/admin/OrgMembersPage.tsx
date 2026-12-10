@@ -835,11 +835,11 @@ export default function OrgMembersPage() {
     try {
       const roleMap = { admin: 'org_admin', finsec: 'treasurer', class_rep: 'group_admin' };
       const checkRoles = role === 'admin' ? ['admin', 'org_admin'] : [roleMap[role]];
-      const dbRole = roleMap[role];
       const orgId = organization.id;
       const scope = getOrgScope();
       const groupId = group?.id || scope?.groupId || null;
 
+      // Does the member already hold this role? (read-only; the server decides the write)
       const { data: existing } = await supabase
         .from('member_admins')
         .select('id')
@@ -847,22 +847,9 @@ export default function OrgMembersPage() {
         .in('role', checkRoles)
         .eq('organization_id', orgId)
         .eq('group_id', groupId || '');
+      const removing = Boolean(existing && existing.length > 0);
 
-      if (existing && existing.length > 0) {
-        // Remove role
-        await supabase.from('member_admins').delete().eq('id', existing[0].id);
-
-        await supabase.from('notifications').insert({
-          member_id: member.id,
-          organization_id: orgId,
-          group_id: groupId,
-          type: 'role_removed',
-          title: `${role === 'admin' ? 'Admin' : role === 'finsec' ? 'FinSec' : 'Class Rep'} Role Removed`,
-          message: `Your ${role === 'admin' ? 'Admin' : role === 'finsec' ? 'Financial Secretary' : 'Class Rep'} role has been removed.`,
-          link: '/profile',
-        });
-      } else {
-        // Check billing limit before granting role
+      if (!removing) {
         const adminCheck = canCreate('admins');
         if (!adminCheck.allowed) {
           setLimitMessage(adminCheck.message || `You've reached the admin limit on the ${planName} plan. Upgrade to add more.`);
@@ -870,64 +857,20 @@ export default function OrgMembersPage() {
           setRoleLoading(false);
           return;
         }
+      }
 
-        // Grant role. scope_level is set explicitly so the row never
-        // ends up with the table's default ('group') for a role that
-        // is actually org-tier — the active-role gate routes off
-        // scope_level, not the legacy role name.
-        const permissions = {
-          admin: {
-            scope_level: 'org' as const,
-            can_create_payments: true,
-            can_approve_payments: true,
-            can_manage_members: true,
-            can_manage_admins: true,
-            can_manage_expenses: true,
-            can_view_analytics: true,
-            can_export_data: true,
-            can_manage_settings: true,
-          },
-          finsec: {
-            scope_level: 'group' as const,
-            can_create_payments: true,
-            can_approve_payments: true,
-            can_manage_members: false,
-            can_manage_admins: false,
-            can_manage_expenses: true,
-            can_view_analytics: true,
-            can_export_data: true,
-            can_manage_settings: false,
-          },
-          class_rep: {
-            scope_level: 'group' as const,
-            can_create_payments: true,
-            can_approve_payments: true,
-            can_manage_members: true,
-            can_manage_admins: true,   // ← class owner, full control
-            can_manage_expenses: true,
-            can_view_analytics: true,
-            can_export_data: true,
-            can_manage_settings: true,
-          },
-        };
-
-        await supabase.from('member_admins').insert({
-          member_id: member.id,
-          organization_id: orgId,
-          group_id: groupId,
-          role: dbRole,
-          ...permissions[role],
-        });
-
-        await supabase.from('notifications').insert({
-          member_id: member.id,
-          organization_id: orgId,
-          group_id: groupId,
-          type: 'role_assigned',
-          title: `${role === 'admin' ? 'Admin' : role === 'finsec' ? 'FinSec' : 'Class Rep'} Role Granted`,
-          message: `You have been granted ${role === 'admin' ? 'Admin' : role === 'finsec' ? 'Financial Secretary' : 'Class Rep'} privileges.`,
-          link: '/admin/dashboard',
-        });
+      // The server checks who is asking, sets the permissions and writes the
+      // role + notification. The browser can no longer write member_admins.
+      let token: string | null = null;
+      try { token = localStorage.getItem('pvx_jwt'); } catch { token = null; }
+      const response = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ action: 'org-roles', targetId: member.id, role, groupId, grant: !removing }),
+      });
+      const result = await response.json().catch(() => ({} as { ok?: boolean; error?: string }));
+      if (!response.ok || result.ok === false) {
+        throw new Error(result.error || 'Could not update the role');
       }
 
       // ── Optimistic local state update ──
@@ -941,7 +884,7 @@ export default function OrgMembersPage() {
           return { ...m, admin_records: currentRoles.filter(r => !checkRoles.includes(r.role)) };
         } else {
           // Role was added
-          return { ...m, admin_records: [...currentRoles, { role: dbRole }] };
+          return { ...m, admin_records: [...currentRoles, { role: roleMap[role] }] };
         }
       }));
 
@@ -950,6 +893,7 @@ export default function OrgMembersPage() {
       await refreshLimits();
     } catch (err) {
       console.error('Role toggle error:', err);
+      window.alert(err instanceof Error ? err.message : 'Could not update the role');
     } finally {
       setRoleLoading(false);
     }

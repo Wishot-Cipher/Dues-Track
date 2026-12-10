@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.set_member_role(UUID, UUID, TEXT, UUID, BOOLEAN);
