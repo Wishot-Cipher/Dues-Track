@@ -26,21 +26,46 @@ interface CatalogPickerProps {
   onCustom: () => void;
 }
 
+type Badge = { label: string; tone: 'muted' | 'warn' };
+interface Row {
+  o: CatalogOption;
+  disabled: boolean;
+  description: string;
+  badge?: Badge;
+  /** 0 = free, 1 = usable with a warning, 2 = already added. Used to sort. */
+  rank: number;
+}
+
 /** Dropdown of suggestions plus an "Other (type my own)" escape hatch. */
 export default function CatalogPicker({
   options, value, custom, taken = [], existing, shortsInUse, placeholder, onPick, onCustom,
 }: CatalogPickerProps) {
   const takenSet = new Set(taken.map((n) => n.trim().toLowerCase()));
   const statuses = existing ? classifyDepartmentOptions(options, existing, shortsInUse) : null;
+  const inUse = shortsInUse ?? existing;
 
-  const rows = options.map((o, index) => {
-    const status = statuses?.[index];
-    if (status?.kind === 'taken') return { o, disabled: true, description: `Already added as "${status.existing}"` };
-    if (status?.kind === 'overlap') return { o, disabled: false, description: `Overlaps with "${status.existing}"` };
-    if (status?.kind === 'short') return { o, disabled: false, description: `${o.short} is used by "${status.existing}", a free code will be set` };
-    const exactTaken = takenSet.has(o.name.toLowerCase());
-    return { o, disabled: exactTaken, description: exactTaken ? 'Already added' : (o.note ? `${o.short} · ${o.note}` : o.short) };
-  });
+  const rows: Row[] = options
+    .map((o, index): Row => {
+      const status = statuses?.[index];
+      if (status?.kind === 'taken') {
+        return { o, disabled: true, description: `Same as "${status.existing}"`, badge: { label: 'Added', tone: 'muted' }, rank: 2 };
+      }
+      if (status?.kind === 'overlap') {
+        return { o, disabled: false, description: `${o.short} · overlaps "${status.existing}"`, badge: { label: 'Overlaps', tone: 'warn' }, rank: 1 };
+      }
+      if (status?.kind === 'short') {
+        const code = inUse ? suggestFreeShort(o.short, inUse) : o.short;
+        return { o, disabled: false, description: `Will use code ${code}`, badge: { label: 'Code in use', tone: 'warn' }, rank: 1 };
+      }
+      if (takenSet.has(o.name.toLowerCase())) {
+        return { o, disabled: true, description: 'Already added', badge: { label: 'Added', tone: 'muted' }, rank: 2 };
+      }
+      return { o, disabled: false, description: o.note ? `${o.short} · ${o.note}` : o.short, rank: 0 };
+    })
+    // Free options first, already-added last. Original order is kept inside each group.
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => a.row.rank - b.row.rank || a.i - b.i)
+    .map(({ row }) => row);
 
   return (
     <ProfessionalDropdown
@@ -53,11 +78,10 @@ export default function CatalogPicker({
         const hit = options.find((o) => o.name === v);
         if (!hit) { onPick(null); return; }
         // A code another department already uses is swapped for a free variant, so the new department stays reachable.
-        const inUse = shortsInUse ?? existing;
         onPick({ name: hit.name, short: inUse ? suggestFreeShort(hit.short, inUse) : hit.short });
       }}
       options={[
-        ...rows.map(({ o, disabled, description }) => ({ value: o.name, label: o.name, description, disabled })),
+        ...rows.map(({ o, disabled, description, badge }) => ({ value: o.name, label: o.name, description, disabled, badge })),
         { value: CUSTOM_OPTION, label: 'Other (type my own)', description: "Can't find yours? Add it yourself" },
       ]}
     />

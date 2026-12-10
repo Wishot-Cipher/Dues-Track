@@ -82,7 +82,7 @@ ok('typed unknown works', cc('Space Studies', unnEng) === null);
 ok('empty candidate', cc('   ', unnEng) === null);
 ok('short clash', cc('Mechanical Engineering', [{ name: 'Civil Engineering', short: 'MEE' }], 'mee')?.level === 'short');
 
-// lookups, faculties, years
+// lookups, faculties
 ok('CS in 3 faculties', (C.findCatalogDepartment('Computer Science')?.faculties.length ?? 0) === 3);
 ok('Mass Comm in arts, social, media', (C.findCatalogDepartment('Mass Communication')?.faculties.length ?? 0) === 3);
 ok('Philosophy in arts and social', (C.findCatalogDepartment('Philosophy')?.faculties.length ?? 0) === 2);
@@ -102,15 +102,41 @@ ok('no false match', C.matchFaculty(L, 'Faculty of Cooking') === undefined);
 ok('UNN 17 faculties, engineering 8th', C.facultiesForSchool('UNN').length === 17 && C.facultiesForSchool('University of Nigeria, Nsukka')[7].id === 'engineering');
 ok('OAU label', C.facultiesForSchool('OAU').find((f) => f.id === 'engineering')?.name === 'Faculty of Technology');
 ok('unknown school = common list', C.facultiesForSchool('Some Poly') === C.COMMON_FACULTIES);
+
+// years of study: one pipeline, three doors
 ok('years: engineering 5', C.suggestedYears('engineering', 'Electrical Engineering') === 5);
 ok('years: agriculture 5', C.suggestedYears('agriculture', 'Crop Science') === 5);
 ok('years: medicine 6', C.suggestedYears('medicine', 'Medicine and Surgery') === 6);
+ok('years: dentistry 6', C.suggestedYears('dentistry', 'Dentistry and Dental Surgery') === 6);
+ok('years: PHARMACY 6', C.suggestedYears('pharmacy', 'Pharmacy') === 6);
+ok('years: pharmacy dept 6', C.suggestedYears('pharmacy', 'Pharmaceutical Chemistry') === 6);
+ok('years: VETERINARY 6', C.suggestedYears('veterinary', 'Veterinary Medicine') === 6);
+ok('years: law 5', C.suggestedYears('law', 'Law') === 5);
 ok('years: arts 4', C.suggestedYears('arts', 'Music') === 4);
 ok('years: architecture 5', C.suggestedYears('environmental', 'Architecture') === 5);
+ok('years: estate management 4', C.suggestedYears('environmental', 'Estate Management') === 4);
+ok('years: building 5', C.suggestedYears('environmental', 'Building') === 5);
 ok('years: nursing 5', C.suggestedYears('health-sciences', 'Nursing Sciences') === 5);
 ok('years: physio 5', C.suggestedYears('health-sciences', 'Physiotherapy') === 5);
+ok('years: MLS in basic medical 5', C.suggestedYears('basic-medical', 'Medical Laboratory Science') === 5);
+ok('years: Anatomy 4 (not 5)', C.suggestedYears('basic-medical', 'Anatomy') === 4);
+ok('years: Biochemistry 4', C.suggestedYears('basic-medical', 'Biochemistry') === 4);
+ok('years: Software Engineering in Computing 4', C.suggestedYears('computing', 'Software Engineering') === 4);
 ok('years: unknown 4', C.suggestedYears(null, null) === 4);
-
+const pharmFaculty = C.facultiesForSchool('UNN').find((f) => f.id === 'pharmacy');
+ok('programYearsFor pharmacy', C.programYearsFor('Pharmacy', pharmFaculty) === 6);
+ok('programYearsFor no faculty', C.programYearsFor('Pharmacy') === 6 && C.programYearsFor('Electrical Engineering') === 5);
+ok('programYearsFor typed name in engineering', C.programYearsFor('Space Engineering', C.facultiesForSchool('UNN').find((f) => f.id === 'engineering')) === 5);
+ok('yearsForDepartmentName by faculty name', C.yearsForDepartmentName('Pharmacy', 'Faculty of Pharmaceutical Sciences') === 6);
+ok('yearsForDepartmentName OAU Technology', C.yearsForDepartmentName('Mechanical Engineering', 'Faculty of Technology') === 5);
+ok('yearsForDepartmentName no faculty, catalog dept', C.yearsForDepartmentName('Pharmaceutical Chemistry') === 6 && C.yearsForDepartmentName('Veterinary Anatomy') === 6);
+ok('yearsForDepartmentName no faculty, ambiguous dept', C.yearsForDepartmentName('Biochemistry') === 4 && C.yearsForDepartmentName('Computer Science') === 4);
+ok('yearsForDepartmentName typed unknown', C.yearsForDepartmentName('Electrical Power Systems Engineering') === 5 && C.yearsForDepartmentName('Basket Weaving') === 4);
+ok('years: odd names do not crash', C.yearsForDepartmentName('constructor') === 4 && C.suggestedYears(null, '__proto__') === 4);
+ok('levelOptions 4,5,6', C.levelOptions(4).join() === '100L,200L,300L,400L' && C.levelOptions(6).length === 6 && C.levelOptions(0).length === 4);
+ok('impliedEntryYear Dec 2026 300L = 2024', C.impliedEntryYear('300L', new Date(2026, 11, 9)) === 2024);
+ok('impliedEntryYear Mar 2027 300L = 2024', C.impliedEntryYear('300L', new Date(2027, 2, 9)) === 2024);
+ok('impliedEntryYear bad level', C.impliedEntryYear('abc') === null);
 
 // --- already-added detection (what the picker uses)
 const status = (name: string, siblings: Array<{ name: string; short?: string }>, inUse?: Array<{ name: string; short?: string }>) => {
@@ -122,6 +148,7 @@ ok('reversed order already added -> taken', status('Electrical and Electronics E
 ok('exact name -> taken', status('Civil Engineering', [{ name: 'Civil Engineering', short: 'CVE' }]).kind === 'taken');
 ok('lowercase/spacing -> taken', status('Civil Engineering', [{ name: '  civil   ENGINEERING ', short: 'CIV' }]).kind === 'taken');
 ok('combined vs existing Electrical -> overlap', status('Electrical and Electronics Engineering', [{ name: 'Electrical Engineering', short: 'EEE2' }]).kind === 'overlap');
+ok('Electrical vs existing combined -> overlap', status('Electrical Engineering', [{ name: 'Electrical and Electronic Engineering', short: 'EEE' }]).kind === 'overlap');
 ok('Electrical existing, Electronic is free', status('Electronic Engineering', [{ name: 'Electrical Engineering', short: 'EEE' }]).kind === 'free');
 ok('Electronic existing, Electrical is free', status('Electrical Engineering', [{ name: 'Electronic Engineering', short: 'ELE' }]).kind === 'free');
 ok('Computer Eng vs existing Electronic and Computer -> overlap', status('Computer Engineering', [{ name: 'Electronic and Computer Engineering', short: 'ECE' }]).kind === 'overlap');
@@ -135,6 +162,7 @@ ok('free name but code used elsewhere -> short', C.classifyDepartmentOptions([so
 ok('suggestFreeShort keeps free code', C.suggestFreeShort('soc', [{ short: 'MAC' }]) === 'SOC');
 ok('suggestFreeShort adds number', C.suggestFreeShort('SOC', [{ short: 'soc' }]) === 'SOC2');
 ok('suggestFreeShort skips used numbers', C.suggestFreeShort('SOC', [{ short: 'SOC' }, { short: 'SOC2' }]) === 'SOC3');
+ok('free short, different code untouched', C.suggestFreeShort('CVE', [{ short: 'MEE' }]) === 'CVE');
 ok('short clash uses school-wide list', C.checkDepartmentConflict('Space Studies', [], 'mac', school)?.level === 'short');
 ok('engineering notes present', Boolean(C.COMMON_FACULTIES.find((f) => f.id === 'engineering')!.departments.find((x) => x.name === 'Electronic Engineering')?.note));
 

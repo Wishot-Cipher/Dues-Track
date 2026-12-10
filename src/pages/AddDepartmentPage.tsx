@@ -22,6 +22,9 @@
  *               are found by code (/d/:short) and the second one would be unreachable. A free code is offered.
  *   - overlap → covers part of the same ground as an existing one (e.g. Electrical vs Electrical and Electronics).
  *               Allowed only after the founder confirms their school really keeps both.
+ *
+ * The warning card sits directly under the name field, appears once typing has settled, and offers
+ * "Add my class to <existing department>" as the main action.
  */
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
@@ -59,6 +62,16 @@ import type {
   OrganizationGroup,
   TrustLevel,
 } from '@/types/multiTenant';
+
+// Delays a fast-changing value so warnings don't flash while the founder is still typing.
+function useDebounced<T>(value: T, ms = 450): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
 
 // Theme-aware wrapper that maps the page's expected `tk` shape onto
 // the platform-wide DashboardTokens. Built so the existing JSX
@@ -318,6 +331,18 @@ export default function AddDepartmentPage() {
     ? suggestFreeShort(form.departmentShortName, schoolDepartments)
     : '';
 
+  // Show the warning card only once typing has settled; hide it immediately when the problem clears.
+  // (The Next button always uses the live `conflictBlocks`, so nobody can click past a stale state.)
+  const settled = useDebounced(conflict);
+  const showConflict = conflict !== null && settled !== null
+    && settled.level === conflict.level && settled.existing === conflict.existing;
+  const existingShort = conflict
+    ? (schoolDepartments.find((d) => d.name === conflict.existing)?.short ?? '')
+    : '';
+  const goToExisting = () => {
+    if (org && existingShort) navigate(`/${org.slug}/d/${encodeURIComponent(existingShort)}/new`);
+  };
+
   // Per-slide gate. Drives the Next / Submit button on each step. Final-submit
   // re-checks the whole form for safety.
   const canAdvance = (s: WizardStep): boolean => {
@@ -328,7 +353,7 @@ export default function AddDepartmentPage() {
           && form.departmentShortName.trim().length >= 2
           && !conflictBlocks
           && (!isAddingClass || !isAcademic || form.userLevel.trim().length > 0)
-          && (!sameLevelClass || differentSet);t
+          && (!sameLevelClass || differentSet);
       case 'class':
         // Level is now required at class creation. The class shares
         // one level; new members inherit it instead of typing one,
@@ -671,6 +696,76 @@ export default function AddDepartmentPage() {
               required
             />
           </Field>
+
+          {/* Already-added / overlap warning (departments only). Sits right under the name that caused it. */}
+          {showConflict && conflict && conflict.level !== 'short' && (
+            <div
+              role="alert"
+              className="rounded-2xl p-4 space-y-3"
+              style={{
+                background: conflict.level === 'exact' ? `${tk.danger}12` : `${tk.amber}14`,
+                border: `1px solid ${conflict.level === 'exact' ? `${tk.danger}40` : `${tk.amber}45`}`,
+              }}
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertCircle
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                  style={{ color: conflict.level === 'exact' ? tk.danger : tk.amber }}
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold" style={{ color: tk.text }}>
+                    {conflict.level === 'exact'
+                      ? `"${conflict.existing}" is already here`
+                      : `This looks like "${conflict.existing}"`}
+                  </p>
+                  <p className="text-xs leading-5 mt-1" style={{ color: tk.textSec }}>
+                    {conflict.level === 'exact'
+                      ? 'Two pages for one department split your students and their dues. Add your class to the existing one instead.'
+                      : overlapConfirmed
+                        ? 'Okay, keeping both as separate departments.'
+                        : 'It covers some of the same ground. Some schools keep these separate, others merge them into one department.'}
+                  </p>
+                </div>
+              </div>
+
+              {!(conflict.level === 'overlap' && overlapConfirmed) && (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  {existingShort && (
+                    <button
+                      type="button"
+                      onClick={goToExisting}
+                      className="min-h-[44px] px-4 rounded-xl text-sm font-bold text-white"
+                      style={{ background: 'linear-gradient(135deg, #FF6803, #FFAC5F)' }}
+                    >
+                      Add my class to {conflict.existing}
+                    </button>
+                  )}
+                  {conflict.level === 'overlap' && (
+                    <button
+                      type="button"
+                      onClick={() => setOverlapConfirmedFor(form.departmentName)}
+                      className="min-h-[44px] px-4 rounded-xl text-sm font-semibold"
+                      style={{ background: tk.panel, color: tk.text, border: `1px solid ${tk.border}` }}
+                    >
+                      Mine is a separate department
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {conflict.level === 'overlap' && overlapConfirmed && (
+                <button
+                  type="button"
+                  onClick={() => setOverlapConfirmedFor('')}
+                  className="min-h-[44px] text-xs font-semibold underline"
+                  style={{ color: tk.textSec }}
+                >
+                  Undo
+                </button>
+              )}
+            </div>
+          )}
+
           <Row>
             <Field label="Short code" hint={isAddingClass ? 'e.g. CSC23' : 'e.g. ECE'}>
               <Input value={form.departmentShortName} onChange={(v) => setF('departmentShortName', v.toUpperCase())} placeholder={isAddingClass ? 'CSC23' : 'ECE'} />
@@ -705,44 +800,25 @@ export default function AddDepartmentPage() {
             </Field>
           </Row>
 
-          {/* Already-added / overlap warnings (departments only) */}
-          {conflict && (
+          {/* Code already used by another department anywhere in the school */}
+          {showConflict && conflict?.level === 'short' && (
             <div
               role="alert"
-              className="rounded-xl px-4 py-3 space-y-2"
-              style={{
-                background: conflict.level === 'overlap' ? `${tk.amber}14` : `${tk.danger}12`,
-                border: `1px solid ${conflict.level === 'overlap' ? `${tk.amber}40` : `${tk.danger}35`}`,
-              }}
+              className="rounded-2xl p-4 space-y-3"
+              style={{ background: `${tk.danger}12`, border: `1px solid ${tk.danger}40` }}
             >
-              <p className="text-xs leading-5 flex items-start gap-2" style={{ color: conflict.level === 'overlap' ? tk.amber : tk.danger }}>
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  {conflict.level === 'short'
-                    ? `The code ${form.departmentShortName.trim().toUpperCase()} is already used by "${conflict.existing}". Each department needs its own code so its page can be found.`
-                    : conflict.message}
-                </span>
+              <p className="text-sm" style={{ color: tk.text }}>
+                The code <strong>{form.departmentShortName.trim().toUpperCase()}</strong> is already used by &ldquo;{conflict.existing}&rdquo;. Each department needs its own code so its page can be found.
               </p>
-              {conflict.level === 'short' && freeShort && freeShort !== form.departmentShortName.trim().toUpperCase() && (
+              {freeShort && freeShort !== form.departmentShortName.trim().toUpperCase() && (
                 <button
                   type="button"
                   onClick={() => setF('departmentShortName', freeShort)}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-lg"
+                  className="min-h-[44px] px-4 rounded-xl text-sm font-bold"
                   style={{ background: `${tk.primary}18`, color: tk.primary, border: `1px solid ${tk.primary}40` }}
                 >
                   Use {freeShort}
                 </button>
-              )}
-              {conflict.level === 'overlap' && (
-                <label className="flex items-start gap-2 text-xs cursor-pointer" style={{ color: tk.text }}>
-                  <input
-                    type="checkbox"
-                    checked={overlapConfirmed}
-                    onChange={(e) => setOverlapConfirmedFor(e.target.checked ? form.departmentName : '')}
-                    className="mt-0.5"
-                  />
-                  <span>My school really keeps both as separate departments.</span>
-                </label>
               )}
             </div>
           )}

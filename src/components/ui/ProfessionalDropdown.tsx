@@ -10,6 +10,8 @@ interface DropdownOption {
   icon?: React.ReactNode;
   description?: string;
   disabled?: boolean;
+  /** Small status pill on the right of the row (e.g. "Added", "Overlaps"). */
+  badge?: { label: string; tone?: 'muted' | 'warn' };
 }
 
 interface ProfessionalDropdownProps {
@@ -375,7 +377,7 @@ export default function ProfessionalDropdown({
                     whileHover={{ backgroundColor: theme.overlay }}
                     className={`
                       w-full flex items-center gap-3 px-4 py-3 text-left transition-colors
-                      ${option.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
+                      ${option.disabled ? (option.badge ? 'cursor-not-allowed' : 'opacity-40 cursor-not-allowed') : 'cursor-pointer'}
                     `}
                     style={{
                       background: isSelected(option.value)
@@ -409,7 +411,7 @@ export default function ProfessionalDropdown({
                     )}
 
                     {/* Option content */}
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0" style={{ opacity: option.disabled && option.badge ? 0.6 : 1 }}>
                       <p className="truncate font-medium" style={{ color: isSelected(option.value) ? theme.primary : theme.text }}>
                         {option.label}
                       </p>
@@ -419,6 +421,22 @@ export default function ProfessionalDropdown({
                         </p>
                       )}
                     </div>
+
+                    {/* Status pill (Added / Overlaps / Code in use) */}
+                    {option.badge && (
+                      <span
+                        className="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-full whitespace-nowrap"
+                        style={{
+                          background: option.badge.tone === 'warn' ? `${theme.amber}22` : theme.overlay,
+                          color: option.badge.tone === 'warn'
+                            ? (theme.isLight ? '#8A4B00' : theme.amber)
+                            : theme.textSec,
+                          border: `1px solid ${option.badge.tone === 'warn' ? `${theme.amber}50` : theme.inputBorder}`,
+                        }}
+                      >
+                        {option.badge.label}
+                      </span>
+                    )}
                   </motion.button>
                 ))
               )}
