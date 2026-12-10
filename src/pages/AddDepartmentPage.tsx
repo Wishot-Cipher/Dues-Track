@@ -14,6 +14,14 @@
  * The founder of the department becomes its admin (scope=group), so
  * they own its dues, expenses, and roster from day one — matching the
  * strict autonomy model from mig 022.
+ *
+ * Duplicate detection (departments only): the name and code are compared with what the school already has,
+ * by MEANING (see checkDepartmentConflict), not by exact text:
+ *   - exact   → same department already exists in this faculty. Blocked.
+ *   - short   → the code is used by another department anywhere in the school. Blocked, because department pages
+ *               are found by code (/d/:short) and the second one would be unreachable. A free code is offered.
+ *   - overlap → covers part of the same ground as an existing one (e.g. Electrical vs Electrical and Electronics).
+ *               Allowed only after the founder confirms their school really keeps both.
  */
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
@@ -41,7 +49,9 @@ import AppLogo from '@/components/ui/Applogo';
 import { isAcademicOrgType } from '@/config/constants';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import CatalogPicker from '@/components/ui/CatalogPicker';
-import { COMMON_FACULTIES, matchFaculty } from '@/data/academicCatalog';
+import {
+  COMMON_FACULTIES, checkDepartmentConflict, matchFaculty, suggestFreeShort,
+} from '@/data/academicCatalog';
 import type {
   Organization,
   OrganizationGroup,
@@ -58,6 +68,7 @@ type AddPageTokens = {
   primary: string; mint: string; blue: string;
   bg: string; panel: string; border: string; borderHov: string;
   text: string; textSec: string; textTer: string; danger: string;
+  amber: string;
 };
 function buildAddPageTokens(theme: 'light' | 'dark'): AddPageTokens {
   const dt = getDashboardTokens(theme);
@@ -73,6 +84,7 @@ function buildAddPageTokens(theme: 'light' | 'dark'): AddPageTokens {
     textSec:   dt.textSec,
     textTer:   dt.textTer,
     danger:    dt.danger,
+    amber:     dt.amber,
   };
 }
 
@@ -163,6 +175,8 @@ const EMPTY: Form = {
 
 type WizardStep = 'details' | 'class' | 'account' | 'claim' | 'recap';
 
+interface NamedGroup { name: string; short: string }
+
 export default function AddDepartmentPage() {
   // Page handles BOTH routes:
   //   /:orgSlug/f/:facultyShortName/new   → adds a department under a faculty
@@ -186,7 +200,11 @@ export default function AddDepartmentPage() {
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<WizardStep>('details');
   const [deptCustom, setDeptCustom] = useState(false);
-  const [siblingNames, setSiblingNames] = useState<string[]>([]);
+  // Departments already inside this faculty (name + code), and every department in the whole school.
+  const [siblings, setSiblings] = useState<NamedGroup[]>([]);
+  const [schoolDepartments, setSchoolDepartments] = useState<NamedGroup[]>([]);
+  // The department name the founder confirmed an overlap warning for.
+  const [overlapConfirmedFor, setOverlapConfirmedFor] = useState('');
 
   // Theme-aware tokens. Build once per render from the resolved
   // theme so the page paints correctly in both light + dark mode
@@ -241,7 +259,11 @@ export default function AddDepartmentPage() {
           : (k === 'faculty' || k === 'college');
       }) ?? null;
       setFaculty(parent);
-      setSiblingNames(parent ? groups.filter((g) => g.parent_group_id === parent.id).map((g) => g.name) : []);
+      const toNamed = (g: OrganizationGroup): NamedGroup => ({ name: g.name, short: g.short_name ?? '' });
+      setSiblings(parent ? groups.filter((g) => g.parent_group_id === parent.id).map(toNamed) : []);
+      setSchoolDepartments(groups
+        .filter((g) => { const k = g.kind?.toLowerCase(); return k === 'department' || k === 'general'; })
+        .map(toNamed));
 
       // Seed a sensible default position title so the founder isn't
       // staring at an empty claim field if they decide to claim a role.
@@ -259,6 +281,18 @@ export default function AddDepartmentPage() {
     form.passwordConfirm.length >= 6 &&
     form.password !== form.passwordConfirm;
 
+  // Compares the department being created with what the school already has. Departments only: class names are
+  // per-cohort ("300L Civil Engineering") and legitimately repeat across sets.
+  const conflict = useMemo(() => {
+    if (isAddingClass || form.departmentName.trim().length < 2) return null;
+    return checkDepartmentConflict(form.departmentName, siblings, form.departmentShortName, schoolDepartments);
+  }, [isAddingClass, form.departmentName, form.departmentShortName, siblings, schoolDepartments]);
+  const overlapConfirmed = conflict?.level === 'overlap' && overlapConfirmedFor === form.departmentName;
+  const conflictBlocks = conflict !== null && (conflict.level === 'exact' || conflict.level === 'short' || !overlapConfirmed);
+  const freeShort = conflict?.level === 'short'
+    ? suggestFreeShort(form.departmentShortName, schoolDepartments)
+    : '';
+
   // Per-slide gate. Drives the Next / Submit button on each step. Final-submit
   // re-checks the whole form for safety.
   const canAdvance = (s: WizardStep): boolean => {
@@ -267,6 +301,7 @@ export default function AddDepartmentPage() {
         // Adding a class also captures the current level on this step.
         return form.departmentName.trim().length > 1
           && form.departmentShortName.trim().length >= 2
+          && !conflictBlocks
           && (!isAddingClass || !isAcademic || form.userLevel.trim().length > 0);
       case 'class':
         // Level is now required at class creation. The class shares
@@ -453,6 +488,8 @@ export default function AddDepartmentPage() {
     );
   }
 
+  const matchedFaculty = !isAddingClass ? matchFaculty(COMMON_FACULTIES, faculty.name) : undefined;
+
   return (
     <TokensContext.Provider value={tk}>
     <div className="min-h-screen relative overflow-x-hidden" style={{ minHeight: '100dvh', background: tk.bg }}>
@@ -582,15 +619,20 @@ export default function AddDepartmentPage() {
             : 'Just the name and short code. The department is a container — your personal details go on the next two steps (your class, then your account).'}
           icon={<BookOpen className="w-4 h-4" />}
         >
-          {!isAddingClass && faculty && matchFaculty(COMMON_FACULTIES, faculty.name) && (
+          {matchedFaculty && (
             <Field label="Pick from the list" hint="the usual departments in this faculty">
               <CatalogPicker
-                options={matchFaculty(COMMON_FACULTIES, faculty.name)!.departments}
+                options={matchedFaculty.departments}
                 value={form.departmentName}
                 custom={deptCustom}
-                taken={siblingNames}
+                existing={siblings}
+                shortsInUse={schoolDepartments}
                 placeholder="Choose a department"
-                onPick={(c) => { setDeptCustom(false); setF('departmentName', c?.name || ''); setF('departmentShortName', c?.short || ''); }}
+                onPick={(c) => {
+                  setDeptCustom(false);
+                  setF('departmentName', c?.name || '');
+                  setF('departmentShortName', c?.short || '');
+                }}
                 onCustom={() => { setDeptCustom(true); setF('departmentName', ''); setF('departmentShortName', ''); }}
               />
             </Field>
@@ -636,6 +678,48 @@ export default function AddDepartmentPage() {
               </div>
             </Field>
           </Row>
+
+          {/* Already-added / overlap warnings (departments only) */}
+          {conflict && (
+            <div
+              role="alert"
+              className="rounded-xl px-4 py-3 space-y-2"
+              style={{
+                background: conflict.level === 'overlap' ? `${tk.amber}14` : `${tk.danger}12`,
+                border: `1px solid ${conflict.level === 'overlap' ? `${tk.amber}40` : `${tk.danger}35`}`,
+              }}
+            >
+              <p className="text-xs leading-5 flex items-start gap-2" style={{ color: conflict.level === 'overlap' ? tk.amber : tk.danger }}>
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {conflict.level === 'short'
+                    ? `The code ${form.departmentShortName.trim().toUpperCase()} is already used by "${conflict.existing}". Each department needs its own code so its page can be found.`
+                    : conflict.message}
+                </span>
+              </p>
+              {conflict.level === 'short' && freeShort && freeShort !== form.departmentShortName.trim().toUpperCase() && (
+                <button
+                  type="button"
+                  onClick={() => setF('departmentShortName', freeShort)}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg"
+                  style={{ background: `${tk.primary}18`, color: tk.primary, border: `1px solid ${tk.primary}40` }}
+                >
+                  Use {freeShort}
+                </button>
+              )}
+              {conflict.level === 'overlap' && (
+                <label className="flex items-start gap-2 text-xs cursor-pointer" style={{ color: tk.text }}>
+                  <input
+                    type="checkbox"
+                    checked={overlapConfirmed}
+                    onChange={(e) => setOverlapConfirmedFor(e.target.checked ? form.departmentName : '')}
+                    className="mt-0.5"
+                  />
+                  <span>My school really keeps both as separate departments.</span>
+                </label>
+              )}
+            </div>
+          )}
 
           {/* Set identity — only when adding a class to an ACADEMIC org.
               Captures the level + year-group so the level-timeline works
