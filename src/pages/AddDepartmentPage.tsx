@@ -337,7 +337,7 @@ export default function AddDepartmentPage() {
     form.password !== form.passwordConfirm;
 
   // Compares the department being created with what the school already has. Departments only: class names are
-  // per-cohort ("300L Civil Engineering") and legitimately repeat across sets.
+  // per-cohort ("Civil '29") and legitimately repeat across sets.
   const conflict = useMemo(() => {
     if (isAddingClass || form.departmentName.trim().length < 2) return null;
     return checkDepartmentConflict(form.departmentName, siblings, form.departmentShortName, schoolDepartments);
@@ -709,7 +709,7 @@ export default function AddDepartmentPage() {
             <Input
               value={form.departmentName}
               onChange={(v) => setF('departmentName', v)}
-              placeholder={isAddingClass ? 'e.g. Computer Science (2023 set)' : 'e.g. Electrical & Computer Engineering'}
+              placeholder={isAddingClass ? "e.g. Civil '29 (the year your set started)" : 'e.g. Electrical & Computer Engineering'}
               required
             />
           </Field>
@@ -784,8 +784,8 @@ export default function AddDepartmentPage() {
           )}
 
           <Row>
-            <Field label="Short code" hint={isAddingClass ? 'e.g. CSC23' : 'e.g. ECE'}>
-              <Input value={form.departmentShortName} onChange={(v) => setF('departmentShortName', v.toUpperCase())} placeholder={isAddingClass ? 'CSC23' : 'ECE'} />
+            <Field label="Short code" hint={isAddingClass ? "e.g. CVE '29" : 'e.g. ECE'}>
+              <Input value={form.departmentShortName} onChange={(v) => setF('departmentShortName', v.toUpperCase())} placeholder={isAddingClass ? "CVE '29" : 'ECE'} />
               {form.departmentShortName.trim().length > 0 && form.departmentShortName.trim().length < 2 && (
                 <p className="text-[11px] mt-1.5 flex items-center gap-1" style={{ color: tk.danger }}>
                   <AlertCircle className="w-3 h-3" /> Short code needs at least 2 characters.
@@ -912,15 +912,15 @@ export default function AddDepartmentPage() {
               <Input
                 value={form.className}
                 onChange={(v) => setF('className', v)}
-                placeholder="300L Civil Engineering"
+                placeholder="Civil '29"
                 required
               />
             </Field>
-            <Field label="Short name" hint="e.g. 300CVE">
+            <Field label="Short name" hint="e.g. CVE '29">
               <Input
                 value={form.classShortName}
                 onChange={(v) => setF('classShortName', v.toUpperCase())}
-                placeholder="300CVE"
+                placeholder="CVE '29"
               />
             </Field>
           </Row>

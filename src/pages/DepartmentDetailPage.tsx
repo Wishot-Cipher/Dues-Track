@@ -17,26 +17,23 @@
  * Privacy: same autonomy rules from mig 022 + 028 apply.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   Building2,
-  ChevronDown,
   ChevronRight,
   Layers,
-  Link2,
-  Plus,
   Search,
   Users,
 } from 'lucide-react';
 import PageWrapper from '@/components/ui/PageWrapper';
 import Pagination from '@/components/ui/Pagination';
 import { usePagination } from '@/hooks/usePagination';
-import CopyInviteLink from '@/components/ui/CopyInviteLink';
+import { AddButton, InviteButton } from '@/components/structure/AddStructure';
 import { organizationService } from '@/services/organizationService';
 import TrustBadge from '@/components/trust/TrustBadge';
 import { useThemeTokens, type ThemeTokens } from '@/hooks/useThemeTokens';
@@ -56,126 +53,6 @@ const KIND_META: Record<string, { color: string; icon: React.ElementType; label:
 };
 function kindMeta(kind?: string) {
   return KIND_META[kind?.toLowerCase() || ''] ?? KIND_META.general;
-}
-
-// ── Register Class menu ────────────────────────────────────────────────────────
-//
-// Muted tertiary-colored dropdown — same visual rules as OrgOverviewPage and
-// FacultyDetailPage. CopyInviteLink lives inside to keep the toolbar clean.
-
-function RegisterClassMenu({
-  t,
-  orgSlug,
-  departmentShort,
-  classLabel,
-  onRegister,
-}: {
-  t: ThemeTokens;
-  orgSlug?: string;
-  departmentShort?: string;
-  classLabel: string;
-  onRegister: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
-  const inviteUrl = orgSlug && departmentShort
-    ? `/${orgSlug}/d/${encodeURIComponent(departmentShort)}/new`
-    : undefined;
-
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <motion.button
-        onClick={() => setOpen(o => !o)}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap"
-        style={{
-          background: open ? `${t.primary}1A` : 'transparent',
-          color: open ? t.primary : t.textSec,
-          border: `1px solid ${open ? t.primary + '40' : t.cardBorder}`,
-        }}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.97 }}
-      >
-        <Layers className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Register a <b>class</b></span>
-        <span className="sm:hidden">Register a <b>class</b> </span>
-        <motion.div animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.15 }}>
-          <ChevronDown className="w-3 h-3" />
-        </motion.div>
-      </motion.button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.15 }}
-            className="absolute right-0 top-full mt-2 w-64 rounded-2xl overflow-hidden z-30"
-            style={{
-              background: t.isLight ? '#FFFFFF' : '#1A100A',
-              border: `1px solid ${t.cardBorder}`,
-              boxShadow: t.isLight
-                ? '0 20px 50px -12px rgba(15,7,3,0.22), 0 4px 14px -4px rgba(15,7,3,0.08)'
-                : '0 20px 60px -12px rgba(0,0,0,0.6), 0 4px 14px -4px rgba(0,0,0,0.3)',
-            }}
-          >
-            {/* Register action */}
-            <button
-              onClick={() => { setOpen(false); onRegister(); }}
-              className="w-full flex items-center gap-3 px-3.5 py-3 text-left transition-colors hover:opacity-90"
-              style={{ background: 'transparent' }}
-            >
-              <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                style={{ background: `${t.primary}14`, color: t.primary }}>
-                <Plus className="w-4 h-4" />
-              </span>
-              <span className="min-w-0">
-                <p className="text-xs font-bold" style={{ color: t.text }}>
-                  Register a <b>class</b>
-                </p>
-                <p className="text-[10.5px]" style={{ color: t.textTer }}>
-                  Create a new <b>class</b> in this department
-                </p>
-              </span>
-            </button>
-
-            {/* Invite link */}
-            {inviteUrl && (
-              <div className="px-3.5 pb-3 pt-1" style={{ borderTop: `1px solid ${t.cardBorder}` }}>
-                <div className="flex items-center gap-2 pt-2.5 pb-1.5">
-                  <Link2 className="w-3.5 h-3.5" style={{ color: t.textTer }} />
-                  <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: t.textTer }}>
-                    Invite a class rep
-                  </p>
-                </div>
-                <p className="text-[11px] leading-4 mb-2" style={{ color: t.textSec }}>
-                  Share this with whoever is setting up the {classLabel.toLowerCase()}.
-                  Their claim still needs peer votes to be verified.
-                </p>
-                <CopyInviteLink
-                  url={inviteUrl}
-                  label="Copy invite link"
-                  successText="Class rep invite link copied"
-                  hint=""
-                  t={t}
-                />
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
@@ -257,6 +134,9 @@ export default function DepartmentDetailPage() {
     setQuery('');
   }, [orgSlug, departmentShort, setPage]);
 
+  const inviteUrl = orgSlug && departmentShort
+    ? `/${orgSlug}/d/${encodeURIComponent(departmentShort)}/new`
+    : undefined;
   const goToRegister = () => {
     if (!orgSlug || !departmentShort) return;
     navigate(`/${orgSlug}/d/${encodeURIComponent(departmentShort)}/new`);
@@ -427,13 +307,10 @@ export default function DepartmentDetailPage() {
               ? classLabelPlural.toLowerCase()
               : classLabel.toLowerCase()}
           </p>
-          <RegisterClassMenu
-            t={t}
-            orgSlug={orgSlug}
-            departmentShort={departmentShort}
-            classLabel={classLabel}
-            onRegister={goToRegister}
-          />
+          <div className="flex items-center gap-2 shrink-0">
+            <InviteButton url={inviteUrl} noun={classLabel} />
+            <AddButton noun={classLabel} onClick={goToRegister} />
+          </div>
         </motion.div>
 
         {/* ── Children list ── */}
@@ -454,7 +331,7 @@ export default function DepartmentDetailPage() {
               <p className="text-[11px] mt-0.5" style={{ color: t.textTer }}>
                 {children.length > 0
                   ? `Pick your ${classLabel.toLowerCase()} to sign in or join.`
-                  : 'Use "Register a class" above to add the first one.'}
+                  : 'Use "Add class" above to add the first one.'}
               </p>
             </div>
 

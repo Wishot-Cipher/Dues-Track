@@ -1149,7 +1149,7 @@ export default function OrgGroupsPage() {
               placeholder={
                 form.kind === 'faculty' ? 'e.g. Faculty of Engineering'
                   : form.kind === 'department' ? 'e.g. Computer Science'
-                  : 'e.g. Computer Science (2023 set)'
+                  : "e.g. Civil '29"
               }
             />
             <p className="mt-1 text-[10px]" style={{ color: tk.textTer }}>
@@ -1160,7 +1160,7 @@ export default function OrgGroupsPage() {
 
           <div>
             <FL required>Short code</FL>
-            <SInput value={form.short_name} onChange={v => setForm(p => ({ ...p, short_name: v.toUpperCase().slice(0, 10) }))} placeholder={form.kind === 'faculty' ? 'e.g. ENG' : form.kind === 'department' ? 'e.g. CSC' : 'e.g. CSC23'} maxLength={10} />
+            <SInput value={form.short_name} onChange={v => setForm(p => ({ ...p, short_name: v.toUpperCase().slice(0, 10) }))} placeholder={form.kind === 'faculty' ? 'e.g. ENG' : form.kind === 'department' ? 'e.g. CSC' : "e.g. CVE '29"} maxLength={10} />
             <p className="mt-1 text-[10px]" style={{ color: tk.textTer }}>{form.short_name.length}/10 · used on receipts &amp; reports · auto-uppercased</p>
           </div>
 
