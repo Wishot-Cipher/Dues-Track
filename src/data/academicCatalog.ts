@@ -535,6 +535,74 @@ export function classifyDepartmentOptions(
   });
 }
 
+export interface SimilarName {
+  name: string;
+  short?: string | null;
+  /** same: the identical department under another spelling. overlap: covers part of the same ground. close: looks like a typo or a partial name. */
+  reason: 'same' | 'overlap' | 'close';
+}
+
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diagonal = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const above = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return row[b.length];
+}
+
+/** Words that name the discipline. "Engineering" alone says nothing, so Mechanical and Mechatronics are not alike. */
+function disciplineTokens(name: string): string[] {
+  const words = wordsOf(name.replace(/&/g, ' and '));
+  const core = words.filter((word) => !HEAD_NOUNS.has(word));
+  return core.length > 0 ? core : words;
+}
+
+function tokensAlike(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (short.length >= 4 && long.startsWith(short)) return true;
+  if (short.length < 4) return false;
+  return editDistance(a, b) <= (long.length >= 8 ? 2 : 1);
+}
+
+/**
+ * Names in a list that a typed query could be meant as: the same department spelled differently, one that overlaps,
+ * or a close match (partial word or small typo). Used for "Did you mean ...?" before someone adds a new department.
+ * Best matches first. Returns nothing for very short queries.
+ */
+export function findSimilarNames(
+  query: string,
+  candidates: Array<{ name: string; short?: string | null }>,
+  limit = 3,
+): SimilarName[] {
+  const text = query.trim();
+  if (text.length < 2) return [];
+  const queryKey = canonicalKey(text);
+  const queryTokens = disciplineTokens(text);
+  const lowered = text.toLowerCase();
+  const rank = { same: 0, overlap: 1, close: 2 } as const;
+  const found: SimilarName[] = [];
+  for (const item of candidates) {
+    let reason: SimilarName['reason'] | null = null;
+    if (queryKey && canonicalKey(item.name) === queryKey) reason = 'same';
+    else if (departmentsOverlap(text, item.name)) reason = 'overlap';
+    else if ((item.short || '').trim().toLowerCase() === lowered) reason = 'same';
+    else if (item.name.toLowerCase().includes(lowered)) reason = 'close';
+    else {
+      const other = disciplineTokens(item.name);
+      if (queryTokens.some((q) => other.some((o) => tokensAlike(q, o)))) reason = 'close';
+    }
+    if (reason) found.push({ name: item.name, short: item.short ?? null, reason });
+  }
+  return found.sort((a, b) => rank[a.reason] - rank[b.reason]).slice(0, limit);
+}
+
 /* ------------------------------------------------------------------------------------------------
  * Years of study. ONE pipeline, three entry points (suggestedYears, programYearsFor, yearsForDepartmentName).
  * Only a starting point: the length is stored per class (organization_groups.course_duration), because one

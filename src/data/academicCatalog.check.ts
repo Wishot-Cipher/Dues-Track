@@ -166,6 +166,22 @@ ok('free short, different code untouched', C.suggestFreeShort('CVE', [{ short: '
 ok('short clash uses school-wide list', C.checkDepartmentConflict('Space Studies', [], 'mac', school)?.level === 'short');
 ok('engineering notes present', Boolean(C.COMMON_FACULTIES.find((f) => f.id === 'engineering')!.departments.find((x) => x.name === 'Electronic Engineering')?.note));
 
+// --- "Did you mean" suggestions
+const sim = C.findSimilarNames;
+const mech = [{ name: 'Mechanical Engineering', short: 'MEE' }, { name: 'Civil Engineering', short: 'CVE' }, { name: 'Electrical Engineering', short: 'EEE' }, { name: 'Electronic Engineering', short: 'ELE' }];
+ok('typo Civl finds Civil', sim('Civl Engineering', mech)[0]?.name === 'Civil Engineering');
+ok('partial Mechanic finds Mechanical', sim('Mechanic', mech)[0]?.name === 'Mechanical Engineering');
+ok('Mechatronics does NOT suggest Mechanical', sim('Mechatronics Engineering', mech).length === 0);
+ok('Engineering alone suggests nothing by itself being generic', sim('Space Engineering', mech).length === 0);
+ok('spelling variant is same', sim('Electronic and Electrical Engineering', [{ name: 'Electrical and Electronics Engineering' }])[0]?.reason === 'same');
+ok('overlap flagged', sim('Electrical and Electronics Engineering', mech)[0]?.reason === 'overlap');
+ok('code typed finds department', sim('mee', mech)[0]?.name === 'Mechanical Engineering');
+ok('Electrical does not suggest Electronic', !sim('Electrical Engineering', mech).some((m) => m.name === 'Electronic Engineering'));
+ok('best first', sim('Electrical Engineering', mech)[0]?.reason === 'same');
+ok('short query empty', sim('a', mech).length === 0);
+ok('limit respected', sim('Engineering', mech, 2).length <= 2);
+ok('no candidates', sim('Civil Engineering', []).length === 0);
+
 const problems = C.catalogProblems();
 ok('catalog has no problems', problems.length === 0, problems);
 console.log(`${pass} passed, ${fail} failed`);

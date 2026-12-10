@@ -8,8 +8,13 @@
  *   • Faculty header (name + trust badge inherited from org + member count)
  *   • The list of CLASS/DEPARTMENT/level groups whose parent_group_id is
  *     this faculty's id
- *   • "Register a department" dropdown — muted, tertiary-colored, tucked in
- *     the context bar so students skip past it and founders find it instantly.
+ *   • A visible "+ Add department" button and an invite-link icon in the context bar
+ *
+ * Adding a department is deliberately easy to find, but it is offered where people actually need it:
+ *   – a compact button in the context bar (always visible),
+ *   – a dashed tile at the end of the list,
+ *   – after a search finds nothing ("Did you mean …?" first, then "Add …" with the typed name prefilled),
+ *   – a primary button when the faculty has no departments yet.
  *
  * Privacy: respects the autonomy rules from migration 022. A visitor sees
  * the LIST of classes (directory info — names, kinds, member counts) but
@@ -17,19 +22,17 @@
  * existing switch/join modal flow (handled on the org overview page).
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   Building2,
-  ChevronDown,
   ChevronRight,
   GraduationCap,
   Layers,
-  Link2,
   Plus,
   Search,
   Users,
@@ -37,9 +40,10 @@ import {
 import PageWrapper from '@/components/ui/PageWrapper';
 import Pagination from '@/components/ui/Pagination';
 import { usePagination } from '@/hooks/usePagination';
-import CopyInviteLink from '@/components/ui/CopyInviteLink';
 import { organizationService } from '@/services/organizationService';
 import TrustBadge from '@/components/trust/TrustBadge';
+import { AddButton, AddTile, InviteButton, NoMatchCard } from '@/components/structure/AddStructure';
+import { findSimilarNames } from '@/data/academicCatalog';
 import { useThemeTokens, type ThemeTokens } from '@/hooks/useThemeTokens';
 import type {
   Organization,
@@ -58,128 +62,6 @@ const KIND_META: Record<string, { color: string; icon: React.ElementType; label:
 };
 function kindMeta(kind?: string) {
   return KIND_META[kind?.toLowerCase() || ''] ?? KIND_META.general;
-}
-
-// ── Register Department menu ───────────────────────────────────────────────────
-//
-// Muted tertiary-colored dropdown — same visual rules as OrgOverviewPage's
-// ManageStructureMenu. Students parse it as furniture and scroll past.
-// Founders recognise "Register a department" immediately as the right action.
-// CopyInviteLink lives inside so the toolbar stays clean.
-
-function RegisterDepartmentMenu({
-  t,
-  orgSlug,
-  facultyShortName,
-  groupLabel,
-  onRegister,
-}: {
-  t: ThemeTokens;
-  orgSlug?: string;
-  facultyShortName?: string;
-  groupLabel: string;
-  onRegister: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
-  const inviteUrl = orgSlug && facultyShortName
-    ? `/${orgSlug}/f/${encodeURIComponent(facultyShortName)}/new`
-    : undefined;
-
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <motion.button
-        onClick={() => setOpen(o => !o)}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap"
-        style={{
-          background: open ? `${t.primary}1A` : 'transparent',
-          color: open ? t.primary : t.textTer,
-          border: `1px solid ${open ? t.primary + '40' : t.cardBorder}`,
-        }}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.97 }}
-      >
-        <BookOpen className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Register a {groupLabel.toLowerCase()}</span>
-        <span className="sm:hidden">Register a dept</span>
-        <motion.div animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.15 }}>
-          <ChevronDown className="w-3 h-3" />
-        </motion.div>
-      </motion.button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.15 }}
-            className="absolute right-0 top-full mt-2 w-64 rounded-2xl overflow-hidden z-30"
-            style={{
-              background: t.isLight ? '#FFFFFF' : '#1A100A',
-              border: `1px solid ${t.cardBorder}`,
-              boxShadow: t.isLight
-                ? '0 20px 50px -12px rgba(15,7,3,0.22), 0 4px 14px -4px rgba(15,7,3,0.08)'
-                : '0 20px 60px -12px rgba(0,0,0,0.6), 0 4px 14px -4px rgba(0,0,0,0.3)',
-            }}
-          >
-            {/* Register action */}
-            <button
-              onClick={() => { setOpen(false); onRegister(); }}
-              className="w-full flex items-center gap-3 px-3.5 py-3 text-left transition-colors hover:opacity-90"
-              style={{ background: 'transparent' }}
-            >
-              <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                style={{ background: `${t.primary}14`, color: t.primary }}>
-                <Plus className="w-4 h-4" />
-              </span>
-              <span className="min-w-0">
-                <p className="text-xs font-bold" style={{ color: t.text }}>
-                  Register a {groupLabel.toLowerCase()}
-                </p>
-                <p className="text-[10.5px]" style={{ color: t.textTer }}>
-                  Create a new {groupLabel.toLowerCase()} in this faculty
-                </p>
-              </span>
-            </button>
-
-            {/* Invite link */}
-            {inviteUrl && (
-              <div className="px-3.5 pb-3 pt-1" style={{ borderTop: `1px solid ${t.cardBorder}` }}>
-                <div className="flex items-center gap-2 pt-2.5 pb-1.5">
-                  <Link2 className="w-3.5 h-3.5" style={{ color: t.textTer }} />
-                  <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: t.textTer }}>
-                    Invite a founder
-                  </p>
-                </div>
-                <p className="text-[11px] leading-4 mb-2" style={{ color: t.textSec }}>
-                  Share this with whoever is setting up a new {groupLabel.toLowerCase()}.
-                  Their exec role still goes through peer voting.
-                </p>
-                <CopyInviteLink
-                  url={inviteUrl}
-                  label="Copy invite link"
-                  successText={`${groupLabel} founder invite link copied`}
-                  hint=""
-                  t={t}
-                />
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
@@ -253,14 +135,38 @@ export default function FacultyDetailPage() {
   }, [children, query]);
   const { page, setPage, pageItems, pageCount, range, total } = usePagination(filtered, 12);
 
+  // "Did you mean …?" — only worked out when a search found nothing.
+  const similar = useMemo(
+    () => (query.trim() && filtered.length === 0
+      ? findSimilarNames(query, children.map((g) => ({ name: g.name, short: g.short_name })))
+      : []),
+    [children, filtered.length, query],
+  );
+
   useEffect(() => {
     setPage(1);
     setQuery('');
   }, [orgSlug, facultyShortName, setPage]);
 
-  const goToRegister = () => {
+  // Optional typed name travels to the form as ?name= so the founder doesn't retype it.
+  const goToRegister = (name?: string) => {
     if (!orgSlug || !facultyShortName) return;
-    navigate(`/${orgSlug}/f/${encodeURIComponent(facultyShortName)}/new`);
+    const typed = (name ?? '').trim().slice(0, 120);
+    navigate(
+      `/${orgSlug}/f/${encodeURIComponent(facultyShortName)}/new${typed ? `?name=${encodeURIComponent(typed)}` : ''}`,
+    );
+  };
+
+  const openGroup = (g: OrganizationGroup) => {
+    const kind = g.kind?.toLowerCase();
+    if (kind === 'faculty' || kind === 'college') {
+      navigate(`/${orgSlug}/f/${encodeURIComponent(g.short_name)}`);
+    } else if (kind === 'department') {
+      navigate(`/${orgSlug}/d/${encodeURIComponent(g.short_name)}`);
+    } else {
+      // class, level, general, fellowship etc — public browse page
+      navigate(`/${orgSlug}/g/${encodeURIComponent(g.short_name)}`);
+    }
   };
 
   // ── Loading ──────────────────────────────────────────────────────────────
@@ -318,6 +224,11 @@ export default function FacultyDetailPage() {
   const unitLabel = org.unit_label ?? 'Faculty';
   const groupLabel = org.group_label ?? 'Department';
   const groupLabelPlural = org.group_label_plural ?? 'Departments';
+  const inviteUrl = orgSlug && facultyShortName
+    ? `/${orgSlug}/f/${encodeURIComponent(facultyShortName)}/new`
+    : undefined;
+  const searching = query.trim().length > 0;
+  const onLastPage = pageCount <= 1 || page === pageCount;
 
   return (
     <PageWrapper centered noPadding className="p-4 sm:p-6 lg:p-8"
@@ -396,7 +307,7 @@ export default function FacultyDetailPage() {
           </div>
         </motion.div>
 
-        {/* ── Context bar — section label left, register menu right ── */}
+        {/* ── Context bar — count on the left, Add + invite on the right ── */}
         <motion.div
           className="flex items-center justify-between gap-3 px-1"
           initial={{ opacity: 0 }}
@@ -409,13 +320,10 @@ export default function FacultyDetailPage() {
               ? groupLabelPlural.toLowerCase()
               : groupLabel.toLowerCase()}
           </p>
-          <RegisterDepartmentMenu
-            t={t}
-            orgSlug={orgSlug}
-            facultyShortName={facultyShortName}
-            groupLabel={groupLabel}
-            onRegister={goToRegister}
-          />
+          <div className="flex items-center gap-2 shrink-0">
+            <InviteButton url={inviteUrl} noun={groupLabel} />
+            <AddButton noun={groupLabel} onClick={() => goToRegister()} />
+          </div>
         </motion.div>
 
         {/* ── Children list ── */}
@@ -426,7 +334,7 @@ export default function FacultyDetailPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.08, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
         >
-          {/* Toolbar — title + search only, register action is in context bar */}
+          {/* Toolbar — title + search */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 sm:p-5"
             style={{ borderBottom: `1px solid ${t.cardBorder}` }}>
             <div className="flex-1">
@@ -470,13 +378,21 @@ export default function FacultyDetailPage() {
 
           {/* Content */}
           {filtered.length === 0 ? (
-            <div className="px-6 py-12 sm:py-16 text-center">
-              {query ? (
-                <p className="text-sm" style={{ color: t.textSec }}>
-                  No {groupLabelPlural.toLowerCase()} match{' '}
-                  <span style={{ color: t.text, fontWeight: 600 }}>"{query}"</span>.
-                </p>
-              ) : (
+            searching ? (
+              <NoMatchCard
+                noun={groupLabel}
+                nounPlural={groupLabelPlural}
+                query={query}
+                similar={similar}
+                onOpenSimilar={(name) => {
+                  const hit = children.find((g) => g.name === name);
+                  if (hit) openGroup(hit);
+                }}
+                onAdd={() => goToRegister(query)}
+                onClear={() => { setQuery(''); setPage(1); }}
+              />
+            ) : (
+              <div className="px-6 py-12 sm:py-16 text-center">
                 <div className="max-w-md mx-auto space-y-4">
                   <div className="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center"
                     style={{
@@ -492,12 +408,27 @@ export default function FacultyDetailPage() {
                     <p className="text-sm leading-6" style={{ color: t.textSec }}>
                       {groupLabelPlural} live inside{' '}
                       <span style={{ color: t.text, fontWeight: 600 }}>{faculty.name}</span>.
-                      Use "Register a {groupLabel.toLowerCase()}" above to add the first one.
+                      Be the first to add yours.
                     </p>
                   </div>
+                  <motion.button
+                    type="button"
+                    onClick={() => goToRegister()}
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-sm font-bold"
+                    style={{
+                      background: t.gradOrange,
+                      color: '#0F0703',
+                      boxShadow: '0 8px 24px -10px rgba(255,104,3,.7)',
+                    }}
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.97 }}
+                  >
+                    <Plus className="w-4 h-4" strokeWidth={2.6} />
+                    Add the first {groupLabel.toLowerCase()}
+                  </motion.button>
                 </div>
-              )}
-            </div>
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 sm:p-4">
               {pageItems.map((g, i) => (
@@ -506,19 +437,16 @@ export default function FacultyDetailPage() {
                   group={g}
                   index={i}
                   t={t}
-                  onClick={() => {
-                    const kind = g.kind?.toLowerCase();
-                    if (kind === 'faculty' || kind === 'college') {
-                      navigate(`/${orgSlug}/f/${encodeURIComponent(g.short_name)}`);
-                    } else if (kind === 'department') {
-                      navigate(`/${orgSlug}/d/${encodeURIComponent(g.short_name)}`);
-                    } else {
-                      // class, level, general, fellowship etc — public browse page
-                      navigate(`/${orgSlug}/g/${encodeURIComponent(g.short_name)}`);
-                    }
-                  }}
+                  onClick={() => openGroup(g)}
                 />
               ))}
+              {onLastPage && (
+                <AddTile
+                  noun={groupLabel}
+                  query={searching ? query : undefined}
+                  onClick={() => goToRegister(searching ? query : undefined)}
+                />
+              )}
             </div>
           )}
           {pageCount > 1 && (

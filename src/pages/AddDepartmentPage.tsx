@@ -28,7 +28,7 @@
  */
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle,
@@ -53,7 +53,7 @@ import { isAcademicOrgType } from '@/config/constants';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import CatalogPicker from '@/components/ui/CatalogPicker';
 import {
-  COMMON_FACULTIES, checkDepartmentConflict, matchFaculty, suggestFreeShort,
+  COMMON_FACULTIES, checkDepartmentConflict, departmentKey, findCatalogDepartment, matchFaculty, suggestFreeShort,
   yearsForDepartmentName, impliedEntryYear,
 } from '@/data/academicCatalog';
 import LevelPicker from '@/components/ui/LevelPicker';
@@ -200,6 +200,9 @@ export default function AddDepartmentPage() {
   const { orgSlug, facultyShortName, departmentShort } =
     useParams<{ orgSlug: string; facultyShortName?: string; departmentShort?: string }>();
   const navigate = useNavigate();
+  // A name typed on the directory page ("Can't find yours? Add it") arrives as ?name= so it isn't retyped.
+  const [searchParams] = useSearchParams();
+  const prefillName = (searchParams.get('name') ?? '').trim().slice(0, 120);
 
   const parentShortNameRaw = facultyShortName ?? departmentShort ?? '';
   const parentShortName = decodeURIComponent(parentShortNameRaw);
@@ -278,9 +281,23 @@ export default function AddDepartmentPage() {
       setFaculty(parent);
       const toNamed = (g: OrganizationGroup): NamedGroup => ({ name: g.name, short: g.short_name ?? '' });
       setSiblings(parent ? groups.filter((g) => g.parent_group_id === parent.id).map(toNamed) : []);
-      setSchoolDepartments(groups
+      const schoolDepts = groups
         .filter((g) => { const k = g.kind?.toLowerCase(); return k === 'department' || k === 'general'; })
-        .map(toNamed));
+        .map(toNamed);
+      setSchoolDepartments(schoolDepts);
+
+      // Prefill a department name passed in the link. A name the catalog knows (under any spelling) is selected in
+      // the picker with its code; anything else goes in as a typed name.
+      if (parent && prefillName && !isAddingClass) {
+        const wanted = departmentKey(findCatalogDepartment(prefillName)?.department.name ?? prefillName);
+        const listed = matchFaculty(COMMON_FACULTIES, parent.name)?.departments.find((dep) => departmentKey(dep.name) === wanted);
+        setDeptCustom(!listed);
+        setForm((f) => ({
+          ...f,
+          departmentName: listed ? listed.name : prefillName,
+          departmentShortName: listed ? suggestFreeShort(listed.short, schoolDepts) : f.departmentShortName,
+        }));
+      }
       setClassSiblings(parent && isAddingClass
         ? groups.filter((g) => g.parent_group_id === parent.id).map((g) => {
             const x = g as typeof g & { current_level?: string | null; entry_year?: number | null };
@@ -297,7 +314,7 @@ export default function AddDepartmentPage() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [orgSlug, parentShortName, isAddingClass]);
+  }, [orgSlug, parentShortName, isAddingClass, prefillName]);
 
   // Years of study follow the department (Engineering 5, Medicine 6, most others 4).
   const deptNameForYears = isAddingClass ? (faculty?.name ?? '') : form.departmentName;

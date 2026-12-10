@@ -2,20 +2,18 @@
  * OrgOverviewPage — Organization entry point.
  * Route: /:orgSlug
  *
- * UX principles (v4):
+ * UX principles (v5):
  *  1. Faculty-first drill-down. Students think "Engineering → Civil → 300L".
  *  2. Search navigates directly on tap — inline breadcrumb gives context,
  *     no confirm modal.
  *  3. Hero is a SLIM identity strip — small text, single line, no wrapping
  *     badges on mobile (collapses to TrustBadge + name only).
- *  4. NEW: a persistent "context bar" sits below the hero. Left = section
- *     label ("Faculties" / breadcrumb). Right = a "Manage structure" menu
- *     (Add faculty, Invite founder) — ONE consistent, learnable location
- *     for structure actions regardless of auth state or empty/populated.
- *     Adding a faculty uses the public structure-creation RPC.
- *  5. Empty state (no faculties) is still a strong onboarding moment, but
- *     now reinforces the SAME "Manage structure" affordance rather than
- *     being a one-off appearance.
+ *  4. A persistent "context bar" sits below the hero. Left = section label.
+ *     Right = a visible "+ Add faculty" button plus a small invite-link icon.
+ *     One word ("Add") everywhere, in the organisation's own label.
+ *  5. Adding is also offered where people need it: a dashed tile at the end
+ *     of the faculty grid, a prominent button when there are no faculties,
+ *     and after a search that finds nothing (with "Did you mean …?" first).
  *  6. Flat-group fallback when org has no faculty structure (backward compat).
  */
 
@@ -28,15 +26,12 @@ import {
   Building2,
   CheckCircle2,
   ChevronRight,
-  ChevronDown,
   GraduationCap,
   Layers,
-  Link2,
   LogOut,
   MapPin,
   Plus,
   Search,
-  Settings,
   Users,
   X,
   AlertTriangle,
@@ -49,6 +44,8 @@ import { APP_NAME } from '@/config/constants';
 import { organizationService } from '@/services/organizationService';
 import { useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
+import { findSimilarNames } from '@/data/academicCatalog';
+import { AddButton, AddTile, InviteButton } from '@/components/structure/AddStructure';
 import type { Organization, OrganizationGroup, TrustLevel } from '@/types/multiTenant';
 import TrustBadge from '@/components/trust/TrustBadge';
 
@@ -159,10 +156,12 @@ function NotFoundScreen({ orgSlug, onBack, tk }: { orgSlug?: string; onBack: () 
 
 function NoFacultiesEmptyState({
   tk,
+  noun,
   onAddFaculty,
   onInvite,
 }: {
   tk: OT;
+  noun: string;
   onAddFaculty: () => void;
   onInvite?: React.ReactNode;
 }) {
@@ -201,7 +200,7 @@ function NoFacultiesEmptyState({
         point — departments and classes live inside them.
       </p>
       <p className="text-xs mb-8" style={{ color: tk.textTer }}>
-        Start by creating the first faculty below.
+        Start by adding the first one below.
       </p>
 
       <motion.button
@@ -215,7 +214,7 @@ function NoFacultiesEmptyState({
         whileTap={{ scale: 0.97 }}
       >
         <Plus className="w-4 h-4" />
-        Create the first faculty
+        Add the first {noun.toLowerCase()}
       </motion.button>
 
       {onInvite && (
@@ -495,109 +494,6 @@ function SwitchModal({ targetGroup, currentGroupName, org, tk, onSwitch, onStay 
   );
 }
 
-// ── Manage Structure menu (context bar) ─────────────────────────────────────────
-//
-// One consistent dropdown for ALL structure-management actions — Add
-// faculty + Invite a faculty founder. Lives in the context bar, visible
-// regardless of auth state; adding a faculty is available before sign-in.
-// This replaces the old pattern of scattering
-// these actions across the toolbar / sidebar / empty-state depending on
-// context — now there's exactly ONE learnable location.
-function ManageStructureMenu({
-  tk, theme, onAddFaculty, orgSlug,
-}: {
-  tk: OT; theme: 'light' | 'dark'; onAddFaculty: () => void; orgSlug?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <motion.button
-        onClick={() => setOpen(o => !o)}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap"
-        style={{
-          background: open ? `${tk.primary}1A` : tk.cardHov,
-          color: open ? tk.primary : tk.textSec,
-          border: `1px solid ${open ? tk.primary + '40' : tk.cardBorder}`,
-        }}
-        whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-        <Settings className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Register a faculty</span>
-        <span className="sm:hidden">Register a faculty</span>
-        <motion.div animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.15 }}>
-          <ChevronDown className="w-3 h-3" />
-        </motion.div>
-      </motion.button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.15 }}
-            className="absolute right-0 top-full mt-2 w-64 rounded-2xl overflow-hidden z-30"
-            style={{
-              background: theme === 'light' ? '#FFFFFF' : '#1A100A',
-              border: `1px solid ${tk.cardBorder}`,
-              boxShadow: theme === 'light'
-                ? '0 20px 50px -12px rgba(15,7,3,0.22), 0 4px 14px -4px rgba(15,7,3,0.08)'
-                : '0 20px 60px -12px rgba(0,0,0,0.6), 0 4px 14px -4px rgba(0,0,0,0.3)',
-            }}
-          >
-            <button
-              onClick={() => { setOpen(false); onAddFaculty(); }}
-              className="w-full flex items-center gap-3 px-3.5 py-3 text-left transition-colors hover:opacity-90"
-              style={{ background: 'transparent' }}
-            >
-              <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                style={{ background: `${tk.primary}14`, color: tk.primary }}>
-                <Plus className="w-4 h-4" />
-              </span>
-              <span className="min-w-0">
-                <p className="text-xs font-bold" style={{ color: tk.text }}>Add a faculty</p>
-                <p className="text-[10.5px]" style={{ color: tk.textTer }}>Create a new top-level faculty</p>
-              </span>
-            </button>
-
-            {orgSlug && (
-              <div className="px-3.5 pb-3 pt-1" style={{ borderTop: `1px solid ${tk.cardBorder}` }}>
-                <div className="flex items-center gap-2 pt-2.5 pb-1.5">
-                  <Link2 className="w-3.5 h-3.5" style={{ color: tk.textTer }} />
-                  <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: tk.textTer }}>
-                    Invite a founder
-                  </p>
-                </div>
-                <p className="text-[11px] leading-4 mb-2" style={{ color: tk.textSec }}>
-                  Share this link with whoever is setting up a new faculty. They
-                  still need peer votes before exec powers unlock.
-                </p>
-                <CopyInviteLink
-                  url={`/${orgSlug}/add-faculty`}
-                  label="Copy invite link"
-                  successText="Faculty-founder invite link copied"
-                  hint=""
-                  t={tk}
-                />
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function OrgOverviewPage() {
@@ -726,6 +622,14 @@ export default function OrgOverviewPage() {
 
   const isSearching = searchQuery.trim().length > 0;
 
+  // "Did you mean …?" — only worked out when a search found nothing.
+  const similarGroups = useMemo(
+    () => (isSearching && searchResults.length === 0
+      ? findSimilarNames(searchQuery, groups.map((g) => ({ name: g.name, short: g.short_name })))
+      : []),
+    [groups, isSearching, searchQuery, searchResults.length],
+  );
+
   // Paginated list
   const displayList = hasFacultyStructure ? faculties : flatGroups;
   const pagedList = useMemo(() =>
@@ -773,6 +677,9 @@ export default function OrgOverviewPage() {
 
   const groupLabel = org.group_label ?? 'Group';
   const groupLabelPlural = org.group_label_plural ?? 'Groups';
+  const unitLabel = (org as { unit_label?: string }).unit_label ?? 'Faculty';
+  const inviteUrl = orgSlug ? `/${orgSlug}/add-faculty` : undefined;
+  const onLastFacultyPage = page >= Math.ceil(faculties.length / PAGE_SIZE);
   const currentGroupName =
     (user as unknown as Record<string, unknown> | null)?.group_name as string ??
     (user as unknown as Record<string, unknown> | null)?.full_name as string ??
@@ -854,10 +761,8 @@ export default function OrgOverviewPage() {
             </div>
           </motion.div>
 
-          {/* ── Context bar — persistent, single learnable location
-                for structure actions. Left = section label, right =
-                Manage structure menu (always visible; unauthenticated
-                taps route through login). ── */}
+          {/* ── Context bar — count on the left, a visible Add button and the
+                invite-link icon on the right. Same pattern as the faculty page. ── */}
           <motion.div
             className="flex items-center justify-between gap-3 px-1"
             initial={{ opacity: 0 }}
@@ -870,7 +775,10 @@ export default function OrgOverviewPage() {
                 ? `${faculties.length} facult${faculties.length !== 1 ? 'ies' : 'y'}`
                 : `${groups.length} ${groupLabelPlural.toLowerCase()}`}
             </p>
-            <ManageStructureMenu tk={tk} theme={theme} onAddFaculty={goToAddFaculty} orgSlug={orgSlug} />
+            <div className="flex items-center gap-2 shrink-0">
+              <InviteButton url={inviteUrl} noun={unitLabel} />
+              <AddButton noun={unitLabel} onClick={goToAddFaculty} />
+            </div>
           </motion.div>
 
           {/* ── Body ── */}
@@ -884,8 +792,8 @@ export default function OrgOverviewPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.07, duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             >
-              {/* Toolbar — now just title + search (structure actions
-                  moved to the context bar above) */}
+              {/* Toolbar — title + search (structure actions live in the
+                  context bar above) */}
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 sm:p-5"
                 style={{ borderBottom: `1px solid ${tk.cardBorder}` }}>
                 <div className="flex-1 min-w-0">
@@ -948,15 +856,53 @@ export default function OrgOverviewPage() {
                 {isSearching && (
                   <AnimatePresence mode="wait">
                     {searchResults.length === 0 ? (
-                      <motion.div key="no-results" className="py-14 text-center"
+                      <motion.div key="no-results" className="py-10 text-center max-w-md mx-auto"
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <Search className="w-7 h-7 mx-auto mb-3 opacity-20" style={{ color: tk.textTer }} />
                         <p className="text-sm font-semibold mb-1" style={{ color: tk.text }}>
                           No results for "{searchQuery}"
                         </p>
                         <p className="text-xs mb-4" style={{ color: tk.textTer }}>
-                          Try the faculty name, department, or class code.
+                          {similarGroups.length > 0
+                            ? 'Did you mean one of these?'
+                            : 'Try the faculty name, department, or class code.'}
                         </p>
+
+                        {similarGroups.length > 0 && (
+                          <div className="space-y-2 text-left mb-5">
+                            {similarGroups.map(item => {
+                              const hit = groups.find(g => g.name === item.name);
+                              if (!hit) return null;
+                              const km = kindMeta(hit.kind, tk);
+                              return (
+                                <button
+                                  key={hit.id}
+                                  onClick={() => { setSearchQuery(''); handleGroupClick(hit); }}
+                                  className="w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-left"
+                                  style={{ background: tk.cardHov, border: `1px solid ${tk.cardBorder}` }}>
+                                  <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                                    style={{ background: `${km.color}12`, border: `1px solid ${km.color}20` }}>
+                                    <km.icon className="w-3.5 h-3.5" style={{ color: km.color }} />
+                                  </div>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block text-sm font-semibold truncate" style={{ color: tk.text }}>{hit.name}</span>
+                                    <span className="block text-[10.5px] uppercase tracking-wider" style={{ color: tk.textTer }}>{km.label}</span>
+                                  </span>
+                                  <ArrowRight className="w-4 h-4 shrink-0" style={{ color: tk.textTer }} />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="rounded-2xl p-4 mb-3 flex flex-col items-center gap-2.5"
+                          style={{ border: `1px dashed ${tk.primaryRing}` }}>
+                          <p className="text-xs leading-5" style={{ color: tk.textSec }}>
+                            Your {unitLabel.toLowerCase()} may not be set up yet.
+                          </p>
+                          <AddButton noun={unitLabel} onClick={goToAddFaculty} />
+                        </div>
+
                         <button
                           onClick={() => { setSearchQuery(''); searchRef.current?.blur(); }}
                           className="text-xs font-semibold underline underline-offset-2"
@@ -1027,6 +973,7 @@ export default function OrgOverviewPage() {
                     {isEmpty && (
                       <NoFacultiesEmptyState
                         tk={tk}
+                        noun={unitLabel}
                         onAddFaculty={goToAddFaculty}
                         onInvite={
                           orgSlug ? (
@@ -1034,7 +981,7 @@ export default function OrgOverviewPage() {
                               url={`/${orgSlug}/add-faculty`}
                               label="Copy invite link"
                               successText="Faculty-founder invite link copied"
-                              hint="Anyone with this link can register a faculty. They still need peer votes before exec powers unlock."
+                              hint="Anyone with this link can add a faculty. They still need peer votes before exec powers unlock."
                               t={tk}
                             />
                           ) : undefined
@@ -1055,6 +1002,9 @@ export default function OrgOverviewPage() {
                               onClick={() => handleGroupClick(g)}
                             />
                           ))}
+                          {onLastFacultyPage && (
+                            <AddTile noun={unitLabel} onClick={goToAddFaculty} />
+                          )}
                         </div>
                         <Pagination
                           page={page} total={faculties.length}
@@ -1126,7 +1076,7 @@ export default function OrgOverviewPage() {
                   </h3>
                   <p className="text-xs leading-5" style={{ color: tk.textSec }}>
                     {isEmpty
-                      ? 'Use "Manage structure" above to create the first faculty.'
+                      ? `Tap "Add ${unitLabel.toLowerCase()}" to create the first one.`
                       : hasFacultyStructure
                         ? 'Tap your faculty → pick your department → pick your class to sign in or join.'
                         : `Select your ${groupLabel.toLowerCase()} in the list to sign in or join.`}
@@ -1141,7 +1091,7 @@ export default function OrgOverviewPage() {
                   <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: tk.primary }} />
                   <p className="text-[11px] leading-5" style={{ color: tk.textSec }}>
                     {hasFacultyStructure
-                      ? "Can't find your class? Use the search bar — it scans all classes instantly."
+                      ? `Can't find your class? Search all classes, or tap "Add ${unitLabel.toLowerCase()}" if yours isn't listed.`
                       : `Select your ${groupLabel.toLowerCase()} to access your scoped login.`}
                   </p>
                 </div>
