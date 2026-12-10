@@ -41,7 +41,8 @@ import AppLogo from '@/components/ui/Applogo';
 import { isAcademicOrgType } from '@/config/constants';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import CatalogPicker from '@/components/ui/CatalogPicker';
-import { COMMON_FACULTIES, matchFaculty } from '@/data/academicCatalog';
+import { COMMON_FACULTIES, matchFaculty, yearsForDepartmentName, impliedEntryYear } from '@/data/academicCatalog';
+import LevelPicker from '@/components/ui/LevelPicker';
 import type {
   Organization,
   OrganizationGroup,
@@ -187,6 +188,8 @@ export default function AddDepartmentPage() {
   const [step, setStep] = useState<WizardStep>('details');
   const [deptCustom, setDeptCustom] = useState(false);
   const [siblingNames, setSiblingNames] = useState<string[]>([]);
+  const [classSiblings, setClassSiblings] = useState<Array<{ id: string; name: string; short_name?: string | null; current_level?: string | null; entry_year?: number | null }>>([]);
+  const [differentSet, setDifferentSet] = useState(false);
 
   // Theme-aware tokens. Build once per render from the resolved
   // theme so the page paints correctly in both light + dark mode
@@ -242,6 +245,12 @@ export default function AddDepartmentPage() {
       }) ?? null;
       setFaculty(parent);
       setSiblingNames(parent ? groups.filter((g) => g.parent_group_id === parent.id).map((g) => g.name) : []);
+      setClassSiblings(parent && isAddingClass
+        ? groups.filter((g) => g.parent_group_id === parent.id).map((g) => {
+            const x = g as typeof g & { current_level?: string | null; entry_year?: number | null };
+            return { id: g.id, name: g.name, short_name: g.short_name, current_level: x.current_level ?? null, entry_year: x.entry_year ?? null };
+          })
+        : []);
 
       // Seed a sensible default position title so the founder isn't
       // staring at an empty claim field if they decide to claim a role.
@@ -253,6 +262,21 @@ export default function AddDepartmentPage() {
     })();
     return () => { cancelled = true; };
   }, [orgSlug, parentShortName, isAddingClass]);
+
+  // Years of study follow the department (Engineering 5, Medicine 6, most others 4).
+  const deptNameForYears = isAddingClass ? (faculty?.name ?? '') : form.departmentName;
+  useEffect(() => {
+    if (!deptNameForYears.trim()) return;
+    setForm((f) => ({ ...f, courseDuration: String(yearsForDepartmentName(deptNameForYears)) }));
+  }, [deptNameForYears]);
+  const programYears = Number.parseInt(form.courseDuration, 10) || 4;
+
+  // A class of the same level (and same set) already exists in this department?
+  const effectiveEntryYear = Number.parseInt(form.entryYear, 10) || impliedEntryYear(form.userLevel);
+  const sameLevelClass = isAddingClass && isAcademic && form.userLevel
+    ? classSiblings.find((c) => c.current_level?.toUpperCase() === form.userLevel.toUpperCase()
+        && (c.entry_year == null || effectiveEntryYear == null || c.entry_year === effectiveEntryYear))
+    : undefined;
 
   const pwMismatch =
     form.password.length >= 6 &&
@@ -267,7 +291,8 @@ export default function AddDepartmentPage() {
         // Adding a class also captures the current level on this step.
         return form.departmentName.trim().length > 1
           && form.departmentShortName.trim().length >= 2
-          && (!isAddingClass || !isAcademic || form.userLevel.trim().length > 0);
+          && (!isAddingClass || !isAcademic || form.userLevel.trim().length > 0)
+          && (!sameLevelClass || differentSet);
       case 'class':
         // Level is now required at class creation. The class shares
         // one level; new members inherit it instead of typing one,
@@ -378,8 +403,8 @@ export default function AddDepartmentPage() {
     // the SECURITY DEFINER RPC — the level already went in through the
     // bootstrap. Academic orgs only; non-academic groups have no set
     // identity. Best-effort: a hiccup here must not block the signup.
-    if (isAddingClass && isAcademic && res.class_id) {
-      const ey = parseInt(form.entryYear, 10);
+    if (isAcademic && res.class_id) {
+      const ey = parseInt(form.entryYear, 10) || (impliedEntryYear(form.userLevel) ?? NaN);
       const cd = parseInt(form.courseDuration, 10);
       try {
         await supabase.rpc('set_group_set_fields', {
@@ -647,16 +672,37 @@ export default function AddDepartmentPage() {
                 required
                 hint="The level this set is at NOW (e.g. 200L). It advances later from the class dashboard — never automatically."
               >
-                <Input value={form.userLevel} onChange={(v) => setF('userLevel', v)} placeholder="e.g. 200L" required />
+                <LevelPicker
+                  value={form.userLevel}
+                  years={programYears}
+                  onChange={(v) => { setF('userLevel', v); setDifferentSet(false); }}
+                  onYearsChange={(y) => setF('courseDuration', String(y))}
+                  takenLevels={classSiblings.map((c) => c.current_level || '').filter(Boolean)}
+                />
               </Field>
-              <Row>
-                <Field label="Year of entry" hint="The set's identity, e.g. 2023">
-                  <Input value={form.entryYear} onChange={(v) => setF('entryYear', v.replace(/\D/g, '').slice(0, 4))} placeholder="2023" />
-                </Field>
-                <Field label="Course length (years)" hint="Estimates graduation">
-                  <Input value={form.courseDuration} onChange={(v) => setF('courseDuration', v.replace(/\D/g, '').slice(0, 1))} placeholder="4" />
-                </Field>
-              </Row>
+              {sameLevelClass && (
+                <div className="rounded-xl p-3.5 text-sm" style={{ background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.35)' }}>
+                  <p className="font-bold">A {sameLevelClass.current_level} class already exists here</p>
+                  <p className="mt-1 text-xs opacity-80">
+                    {sameLevelClass.name} is already this department's {sameLevelClass.current_level} class. Two classes at the same level confuse students and split your results. Most people should join it instead.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    {sameLevelClass.short_name && org && (
+                      <button type="button" onClick={() => navigate(`/${org.slug}/g/${sameLevelClass.short_name}`)}
+                        className="rounded-lg px-3.5 py-2 text-xs font-bold text-white" style={{ background: '#FF6803' }}>
+                        Join {sameLevelClass.name}
+                      </button>
+                    )}
+                    <label className="flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={differentSet} onChange={(e) => setDifferentSet(e.target.checked)} />
+                      This is a different set (change the year of entry below)
+                    </label>
+                  </div>
+                </div>
+              )}
+              <Field label="Year of entry" hint="The set's identity, e.g. 2023. Filled in from the level; change it only if your set started in a different year.">
+                <Input value={form.entryYear || (impliedEntryYear(form.userLevel)?.toString() ?? '')} onChange={(v) => { setF('entryYear', v.replace(/\D/g, '').slice(0, 4)); setDifferentSet(false); }} placeholder="2023" />
+              </Field>
             </>
           )}
         </Panel>
@@ -706,11 +752,11 @@ export default function AddDepartmentPage() {
               required
               hint="The class shares ONE level (e.g. 300L). Every member who joins this class inherits it automatically. The class rep can bump it when the year ends."
             >
-              <Input
+              <LevelPicker
                 value={form.userLevel}
+                years={programYears}
                 onChange={(v) => setF('userLevel', v)}
-                placeholder="300L"
-                required
+                onYearsChange={(y) => setF('courseDuration', String(y))}
               />
             </Field>
           )}

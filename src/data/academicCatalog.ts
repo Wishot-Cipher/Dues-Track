@@ -7,10 +7,10 @@
  * - SCHOOL_FACULTY_ORDER: per-school faculty lists. UNN's 17 faculties are taken
  *   from unn.edu.ng/campuses/unn. Add more schools here as they are confirmed.
  */
-export interface CatalogDepartment { name: string; short: string }
+export interface CatalogDepartment { name: string; short: string; /** Years of study; 4 when omitted */ years?: number }
 export interface CatalogFaculty { id: string; name: string; short: string; departments: CatalogDepartment[] }
 
-const d = (name: string, short: string): CatalogDepartment => ({ name, short });
+const d = (name: string, short: string, years?: number): CatalogDepartment => ({ name, short, ...(years ? { years } : {}) });
 
 export const COMMON_FACULTIES: CatalogFaculty[] = [
   { id: 'agriculture', name: 'Faculty of Agriculture', short: 'AGRIC', departments: [
@@ -23,7 +23,7 @@ export const COMMON_FACULTIES: CatalogFaculty[] = [
     d('Foreign Languages and Literary Studies', 'FLL'), d('Mass Communication', 'MAC'),
   ] },
   { id: 'basic-medical', name: 'Faculty of Basic Medical Sciences', short: 'BMS', departments: [
-    d('Anatomy', 'ANA'), d('Physiology', 'PHY'), d('Biochemistry', 'BCH'), d('Medical Laboratory Science', 'MLS'), d('Nursing Science', 'NUR'),
+    d('Anatomy', 'ANA'), d('Physiology', 'PHY'), d('Biochemistry', 'BCH'), d('Medical Laboratory Science', 'MLS', 5), d('Nursing Science', 'NUR', 5),
   ] },
   { id: 'biological', name: 'Faculty of Biological Sciences', short: 'BIO', departments: [
     d('Biochemistry', 'BCH'), d('Microbiology', 'MCB'), d('Plant Science and Biotechnology', 'PSB'), d('Zoology and Environmental Biology', 'ZEB'),
@@ -33,7 +33,7 @@ export const COMMON_FACULTIES: CatalogFaculty[] = [
     d('Accountancy', 'ACC'), d('Banking and Finance', 'BNF'), d('Business Administration', 'BUS'), d('Management', 'MGT'), d('Marketing', 'MKT'),
   ] },
   { id: 'dentistry', name: 'Faculty of Dentistry', short: 'DEN', departments: [
-    d('Dentistry and Dental Surgery', 'BDS'),
+    d('Dentistry and Dental Surgery', 'BDS', 6),
   ] },
   { id: 'education', name: 'Faculty of Education', short: 'EDU', departments: [
     d('Adult Education and Extra-Mural Studies', 'AEE'), d('Arts Education', 'ARE'), d('Educational Foundations', 'EDF'),
@@ -41,28 +41,28 @@ export const COMMON_FACULTIES: CatalogFaculty[] = [
     d('Social Science Education', 'SSE'), d('Guidance and Counselling', 'GCE'),
   ] },
   { id: 'engineering', name: 'Faculty of Engineering', short: 'ENG', departments: [
-    d('Agricultural and Bioresources Engineering', 'ABE'), d('Chemical Engineering', 'CHE'), d('Civil Engineering', 'CVE'),
-    d('Computer Engineering', 'CPE'), d('Electrical Engineering', 'EEE'), d('Electronic Engineering', 'ELE'),
-    d('Mechanical Engineering', 'MEE'), d('Metallurgical and Materials Engineering', 'MME'), d('Petroleum Engineering', 'PET'),
-    d('Mechatronics Engineering', 'MCT'), d('Biomedical Engineering', 'BME'),
+    d('Agricultural and Bioresources Engineering', 'ABE', 5), d('Chemical Engineering', 'CHE', 5), d('Civil Engineering', 'CVE', 5),
+    d('Computer Engineering', 'CPE', 5), d('Electrical Engineering', 'EEE', 5), d('Electronic Engineering', 'ELE', 5),
+    d('Mechanical Engineering', 'MEE', 5), d('Metallurgical and Materials Engineering', 'MME', 5), d('Petroleum Engineering', 'PET', 5),
+    d('Mechatronics Engineering', 'MCT', 5), d('Biomedical Engineering', 'BME', 5),
   ] },
   { id: 'environmental', name: 'Faculty of Environmental Studies', short: 'ENV', departments: [
-    d('Architecture', 'ARC'), d('Estate Management', 'EST'), d('Geoinformatics and Surveying', 'GIS'), d('Quantity Surveying', 'QTS'),
-    d('Urban and Regional Planning', 'URP'), d('Building', 'BLD'),
+    d('Architecture', 'ARC', 5), d('Estate Management', 'EST'), d('Geoinformatics and Surveying', 'GIS'), d('Quantity Surveying', 'QTS', 5),
+    d('Urban and Regional Planning', 'URP'), d('Building', 'BLD', 5),
   ] },
   { id: 'health-sciences', name: 'Faculty of Health Sciences and Technology', short: 'FHST', departments: [
-    d('Medical Laboratory Science', 'MLS'), d('Medical Rehabilitation', 'MRH'), d('Nursing Sciences', 'NUR'), d('Radiography and Radiation Science', 'RAD'),
+    d('Medical Laboratory Science', 'MLS', 5), d('Medical Rehabilitation', 'MRH', 5), d('Nursing Sciences', 'NUR', 5), d('Radiography and Radiation Science', 'RAD', 5),
     d('Public Health', 'PUH'),
   ] },
   { id: 'law', name: 'Faculty of Law', short: 'LAW', departments: [
-    d('Law', 'LAW'), d('Commercial and Property Law', 'CPL'), d('Public and Private Law', 'PPL'), d('International Law and Jurisprudence', 'ILJ'),
+    d('Law', 'LAW', 5), d('Commercial and Property Law', 'CPL'), d('Public and Private Law', 'PPL'), d('International Law and Jurisprudence', 'ILJ'),
   ] },
   { id: 'medicine', name: 'Faculty of Medicine', short: 'MED', departments: [
-    d('Medicine and Surgery', 'MBBS'), d('Anaesthesia', 'ANS'), d('Community Medicine', 'COM'), d('Medical Biochemistry', 'MBC'),
+    d('Medicine and Surgery', 'MBBS', 6), d('Anaesthesia', 'ANS'), d('Community Medicine', 'COM'), d('Medical Biochemistry', 'MBC'),
     d('Paediatrics', 'PAE'), d('Surgery', 'SUR'),
   ] },
   { id: 'pharmacy', name: 'Faculty of Pharmaceutical Sciences', short: 'PHARM', departments: [
-    d('Pharmacy', 'PHM'), d('Clinical Pharmacy and Pharmacy Management', 'CPM'), d('Pharmaceutical Microbiology', 'PMB'),
+    d('Pharmacy', 'PHM', 5), d('Clinical Pharmacy and Pharmacy Management', 'CPM'), d('Pharmaceutical Microbiology', 'PMB'),
     d('Pharmaceutical Chemistry', 'PCH'), d('Pharmacology and Toxicology', 'PTX'), d('Pharmacognosy', 'PCG'),
   ] },
   { id: 'physical', name: 'Faculty of Physical Sciences', short: 'PHS', departments: [
@@ -74,7 +74,7 @@ export const COMMON_FACULTIES: CatalogFaculty[] = [
     d('Mass Communication', 'MAC'), d('Public Administration and Local Government', 'PAL'), d('Social Work', 'SWK'),
   ] },
   { id: 'veterinary', name: 'Faculty of Veterinary Medicine', short: 'VET', departments: [
-    d('Veterinary Medicine', 'DVM'), d('Veterinary Anatomy', 'VAN'), d('Veterinary Physiology', 'VPH'), d('Veterinary Pathology', 'VPA'),
+    d('Veterinary Medicine', 'DVM', 6), d('Veterinary Anatomy', 'VAN'), d('Veterinary Physiology', 'VPH'), d('Veterinary Pathology', 'VPA'),
   ] },
   { id: 'vocational', name: 'Faculty of Vocational Teacher Education', short: 'FVTE', departments: [
     d('Agricultural Education', 'AGE'), d('Business Education', 'BUE'), d('Home Economics and Hospitality Management Education', 'HEH'),
@@ -120,4 +120,44 @@ const norm = (v: string) => v.toLowerCase().replace(/\b(faculty|school|college|d
 export function matchFaculty(list: CatalogFaculty[], name: string): CatalogFaculty | undefined {
   const n = norm(name);
   return n ? list.find((f) => norm(f.name) === n) : undefined;
+}
+
+/**
+ * Years of study for a department name that is not in the catalog (typed by hand).
+ * Mirrors the usual Nigerian programme lengths; the founder can always change it.
+ */
+export function inferProgramYears(departmentName: string, facultyName = ''): number {
+  const n = `${departmentName} ${facultyName}`.toLowerCase();
+  if (/(medicine and surgery|dentistry|veterinary|\bmbbs\b|\bbds\b|\bdvm\b)/.test(n)) return 6;
+  if (/(engineering|architecture|law\b|pharmacy|nursing|medical laboratory|radiograph|quantity surveying|building|medical rehabilitation|physiotherapy|optometry)/.test(n)) return 5;
+  return 4;
+}
+
+export function programYearsFor(departmentName: string, faculty?: CatalogFaculty | null): number {
+  const hit = faculty?.departments.find((x) => x.name.toLowerCase() === departmentName.trim().toLowerCase());
+  return hit?.years ?? inferProgramYears(departmentName, faculty?.name || '');
+}
+
+/** "100L".."{years}00L" */
+export function levelOptions(years: number): string[] {
+  const n = Math.min(9, Math.max(1, Math.floor(years) || 4));
+  return Array.from({ length: n }, (_, i) => `${(i + 1) * 100}L`);
+}
+
+/** Entry year implied by a level in the CURRENT academic session (session starts around September). */
+export function impliedEntryYear(level: string, now = new Date()): number | null {
+  const m = /^([1-9])00L$/.exec(level.trim().toUpperCase());
+  if (!m) return null;
+  const sessionStart = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  return sessionStart - (Number(m[1]) - 1);
+}
+
+/** Years of study for any department name: catalog entry first, then the name-based guess. */
+export function yearsForDepartmentName(departmentName: string, facultyName = ''): number {
+  const n = departmentName.trim().toLowerCase();
+  for (const f of COMMON_FACULTIES) {
+    const hit = f.departments.find((x) => x.name.toLowerCase() === n);
+    if (hit?.years) return hit.years;
+  }
+  return inferProgramYears(departmentName, facultyName);
 }

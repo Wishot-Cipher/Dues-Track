@@ -573,43 +573,9 @@ export default function LandingPage() {
           })}
         </motion.div>
 
-        {intent === 'setup' && (
-          <motion.div
-            className="w-full max-w-xl rounded-2xl p-5 mb-6"
-            style={{ background: isLight ? 'rgba(255,255,255,0.92)' : 'rgba(26,14,9,0.9)', border: `1px solid ${t.cardBorder}` }}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <p className="text-sm font-extrabold" style={{ color: t.text }}>Set up in about 2 minutes</p>
-            <ol className="mt-3 space-y-2 text-sm" style={{ color: t.textSec }}>
-              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>1</span> Pick your school (or add it)</li>
-              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>2</span> Choose your faculty and department</li>
-              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>3</span> Share the class link with your group (a class nobody joins within 14 days is removed)</li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => {
-                if (searchResults.some((r) => r.kind === 'organization')) { setShowDupe(true); trackFunnel('landing_dupe_shown'); return; }
-                goSetup('intent_card');
-              }}
-              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl font-bold text-white"
-              style={{ background: t.gradOrange, boxShadow: '0 8px 28px rgba(255,104,3,0.35)' }}
-            >
-              Start setup <ArrowRight className="w-4 h-4" />
-            </button>
-            <p className="mt-3 text-center text-xs" style={{ color: t.textTer }}>
-              Just a student?{' '}
-              <button type="button" className="font-bold underline" style={{ color: t.primary }} onClick={() => setIntent('member')}>
-                Find your class instead
-              </button>
-              . Your class rep usually sends a link, so you don't need to set anything up.
-            </p>
-          </motion.div>
-        )}
-
         {/* ── Search box ── */}
         <motion.div
-          className={`w-full max-w-xl mb-3 relative ${intent === 'member' ? '' : 'hidden'}`}
+          className="w-full max-w-xl mb-3 relative"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.35 }}
@@ -624,7 +590,7 @@ export default function LandingPage() {
           />
 
           <label htmlFor="pvx-school-search" className="mb-2 block text-sm font-bold" style={{ color: t.text }}>
-            Step 1 · Search your school, church or club
+            {intent === 'member' ? 'Step 1 · Search your school, church or club' : 'First, check if your school is already here'}
           </label>
           <div className="relative">
             {/* Pulse glow on focus */}
@@ -806,6 +772,46 @@ export default function LandingPage() {
             </AnimatePresence>
           </div>
         </motion.div>
+
+        {intent === 'setup' && (
+          <motion.div
+            className="w-full max-w-xl rounded-2xl p-5 mb-6"
+            style={{ background: isLight ? 'rgba(255,255,255,0.92)' : 'rgba(26,14,9,0.9)', border: `1px solid ${t.cardBorder}` }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <p className="text-sm font-extrabold" style={{ color: t.text }}>Set up in about 2 minutes</p>
+            <p className="mt-1 text-xs leading-5" style={{ color: t.textSec }}>
+              Most Nigerian schools are already on Payvexo, so search for yours in the box above first. It saves you the setup, and your classmates may already be there.
+            </p>
+            <ol className="mt-3 space-y-2 text-sm" style={{ color: t.textSec }}>
+              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>1</span> Pick your school (or add it)</li>
+              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>2</span> Choose your faculty and department</li>
+              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>3</span> Share the class link with your group (a class nobody joins within 14 days is removed)</li>
+            </ol>
+            <button
+              type="button"
+              disabled={!hasSearched}
+              onClick={() => {
+                if (searchResults.some((r) => r.kind === 'organization')) { setShowDupe(true); trackFunnel('landing_dupe_shown'); return; }
+                goSetup('intent_card');
+              }}
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl font-bold text-white disabled:cursor-not-allowed"
+              style={hasSearched
+                ? { background: t.gradOrange, boxShadow: '0 8px 28px rgba(255,104,3,0.35)' }
+                : { background: isLight ? '#D9CFC7' : 'rgba(255,255,255,0.12)', color: isLight ? '#7A6B61' : '#9A8F88' }}
+            >
+              {hasSearched ? <>I couldn't find it, start setup <ArrowRight className="w-4 h-4" /></> : 'Search your school first'}
+            </button>
+            <p className="mt-3 text-center text-xs" style={{ color: t.textTer }}>
+              Just a student?{' '}
+              <button type="button" className="font-bold underline" style={{ color: t.primary }} onClick={() => setIntent('member')}>
+                Find your class instead
+              </button>
+              . Your class rep usually sends a link, so you don't need to set anything up.
+            </p>
+          </motion.div>
+        )}
 
         {/* ── Divider ── */}
         <motion.div
