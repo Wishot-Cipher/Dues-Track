@@ -4,7 +4,6 @@
  *
  *  - AddButton       the visible outlined "+ Add department" button in the page's context bar.
  *  - InviteButton    a small icon button that opens a popover with the invite link (the old dropdown's second job).
- *  - AddTile         a dashed "+ Add …" tile for the end of a list or grid.
  *  - NoMatchCard     what a search shows when nothing matches: "Did you mean …?" first, then an Add option.
  *
  * One verb ("Add") everywhere. `noun` is the organisation's own word for the thing (Faculty, Department, ...).
@@ -112,44 +111,6 @@ export function InviteButton({ url, noun }: { url?: string; noun: string }) {
         )}
       </AnimatePresence>
     </div>
-  );
-}
-
-// ── Dashed tile for the end of a list or grid ────────────────────────────────
-
-export function AddTile({
-  noun, query, onClick,
-}: { noun: string; query?: string; onClick: () => void }) {
-  const tk = useThemeTokens();
-  const typed = (query || '').trim();
-  return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-[84px] w-full items-center gap-3.5 rounded-2xl p-4 text-left"
-      style={{ background: 'transparent', border: `1.5px dashed ${tk.primaryRing}` }}
-      whileHover={{ background: tk.primarySoft }}
-      whileTap={{ scale: 0.985 }}
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22 }}
-    >
-      <span
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-        style={{ background: tk.primarySoft, color: tk.primary, border: `1px solid ${tk.primaryRing}` }}
-      >
-        <Plus className="h-4 w-4" strokeWidth={2.6} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-bold" style={{ color: tk.text }}>
-          {typed ? `Add "${typed}"` : `Add a ${lower(noun)}`}
-        </span>
-        <span className="mt-0.5 block text-[11px]" style={{ color: tk.textTer }}>
-          Not listed? Add yours
-        </span>
-      </span>
-      <ArrowRight className="h-4 w-4 shrink-0" style={{ color: tk.textTer }} />
-    </motion.button>
   );
 }
 

@@ -42,7 +42,7 @@ import Pagination from '@/components/ui/Pagination';
 import { usePagination } from '@/hooks/usePagination';
 import { organizationService } from '@/services/organizationService';
 import TrustBadge from '@/components/trust/TrustBadge';
-import { AddButton, AddTile, InviteButton, NoMatchCard } from '@/components/structure/AddStructure';
+import { AddButton, InviteButton, NoMatchCard } from '@/components/structure/AddStructure';
 import { findSimilarNames } from '@/data/academicCatalog';
 import { useThemeTokens, type ThemeTokens } from '@/hooks/useThemeTokens';
 import type {
@@ -228,7 +228,6 @@ export default function FacultyDetailPage() {
     ? `/${orgSlug}/f/${encodeURIComponent(facultyShortName)}/new`
     : undefined;
   const searching = query.trim().length > 0;
-  const onLastPage = pageCount <= 1 || page === pageCount;
 
   return (
     <PageWrapper centered noPadding className="p-4 sm:p-6 lg:p-8"
@@ -440,13 +439,6 @@ export default function FacultyDetailPage() {
                   onClick={() => openGroup(g)}
                 />
               ))}
-              {onLastPage && (
-                <AddTile
-                  noun={groupLabel}
-                  query={searching ? query : undefined}
-                  onClick={() => goToRegister(searching ? query : undefined)}
-                />
-              )}
             </div>
           )}
           {pageCount > 1 && (
