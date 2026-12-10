@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, ImagePlus, Loader2, Lock, ShieldCheck, Sun, Upload, X, Maximize } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Camera, Check, ChevronLeft, ImagePlus, Loader2, Lock, ShieldCheck, Sun, Upload, X, Maximize, ZoomIn } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import CompressCard from '@/components/results/CompressCard';
 import ResultsBackdrop from '@/components/results/ResultsBackdrop';
@@ -17,8 +17,11 @@ import {
   type CompressionProgress,
 } from '@/utils/resultsCompress';
 import {
-  formatAcademicSessionInput, formatSemester, initialResultPeriod, validAcademicSession,
+  formatAcademicSessionInput, formatResultType, formatSemester, initialResultPeriod, validAcademicSession,
 } from '@/utils/resultsFormat';
+import {
+  COURSE_NAME_MAX, cleanCourseName, composeSheetTitle, normalizeCourseCode, validCourseCode,
+} from '@/utils/resultsCourse';
 import { resultsErrorMessage } from '@/utils/resultsErrors';
 
 type UploadStage = 'loading' | 'pick' | 'processing' | 'review' | 'checking' | 'uploading' | 'saving';
@@ -30,6 +33,26 @@ const TYPES: Array<{ id: ResultSheet['result_type']; label: string }> = [
   { id: 'resit', label: 'Resit' },
   { id: 'other', label: 'Other' },
 ];
+
+const TYPE_ACCENT: Record<ResultSheet['result_type'], 'primary' | 'mint' | 'blue' | 'purple' | 'amber'> = {
+  exam: 'primary',
+  mid_semester: 'blue',
+  ca: 'mint',
+  resit: 'purple',
+  other: 'amber',
+};
+
+function SectionHead({ n, title, hint, tk }: { n: number; title: string; hint?: string; tk: ReturnType<typeof useThemeTokens> }) {
+  return (
+    <div className="mb-3 flex items-center gap-2.5">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold" style={{ background: tk.gradOrange, color: '#0F0703' }}>{n}</span>
+      <div className="min-w-0">
+        <p className="text-[15px] font-bold leading-tight" style={{ color: tk.text }}>{title}</p>
+        {hint && <p className="mt-0.5 text-xs" style={{ color: tk.textSec }}>{hint}</p>}
+      </div>
+    </div>
+  );
+}
 
 export default function ResultsUploadPage() {
   const tk = useThemeTokens();
@@ -50,7 +73,8 @@ export default function ResultsUploadPage() {
   const [errorText, setErrorText] = useState('');
   const [duplicateError, setDuplicateError] = useState('');
   const [duplicateSheet, setDuplicateSheet] = useState<ResultSheet | null>(null);
-  const [courseTitle, setCourseTitle] = useState('');
+  const [courseCodeInput, setCourseCodeInput] = useState('');
+  const [courseName, setCourseName] = useState('');
   const [level, setLevel] = useState('');
   const [semester, setSemester] = useState(1);
   const [session, setSession] = useState('');
@@ -58,6 +82,8 @@ export default function ResultsUploadPage() {
   const [authorised, setAuthorised] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [compressController, setCompressController] = useState<AbortController | null>(null);
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+  const [zoomedIn, setZoomedIn] = useState(false);
   const cameraInput = useRef<HTMLInputElement>(null);
   const filesInput = useRef<HTMLInputElement>(null);
   const sessionInput = useRef<HTMLInputElement>(null);
@@ -66,16 +92,27 @@ export default function ResultsUploadPage() {
   const compressionController = useRef<AbortController | null>(null);
 
   const isUploading = stage === 'checking' || stage === 'uploading' || stage === 'saving';
-  const title = courseTitle.trim();
-  const courseCode = title.includes('·') ? title.split('·', 1)[0].trim().toUpperCase() : '';
+  // The code and the name are two fields; the stored title is built from them.
+  const courseCode = normalizeCourseCode(courseCodeInput);
+  const name = cleanCourseName(courseName);
+  const title = composeSheetTitle(courseCode, name);
+  const codeOk = validCourseCode(courseCode);
   const formValid = Boolean(
     compressed
+    && codeOk
+    && name.length <= COURSE_NAME_MAX
     && title.length >= 2
     && title.length <= 160
     && level
     && validAcademicSession(session)
     && authorised,
   );
+  const missingHint = !compressed ? ''
+    : !codeOk ? 'Add the course code to continue'
+    : !level ? 'Pick a level'
+    : !validAcademicSession(session) ? 'Check the session'
+    : !authorised ? 'Tick the confirmation box'
+    : '';
   const warmText = tk.isLight ? '#B84400' : tk.primaryHi;
   const mintText = tk.isLight ? '#0A7A52' : tk.mint;
   const surface = tk.isLight ? '#FFFFFF' : '#1B100B';
@@ -85,9 +122,18 @@ export default function ResultsUploadPage() {
   const warningSurface = tk.isLight ? '#FFF4DC' : '#3B2A12';
   const successSurface = tk.isLight ? '#E7F7EF' : '#123528';
   const step = stage === 'pick' || stage === 'processing' ? 1 : 2;
+  const accent = tk[TYPE_ACCENT[resultType]];
+  const sectionStyle = { background: surface, border: `1px solid ${tk.cardBorder}`, boxShadow: tk.shadow };
   const label = (text: string) => (
     <span className="mb-2 block text-[10.5px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>{text}</span>
   );
+
+  // Page thumbnails so the rep can zoom in and check the reg numbers before posting.
+  const previewUrls = useMemo(
+    () => (compressed?.pages ?? []).map((page) => URL.createObjectURL(page)),
+    [compressed],
+  );
+  useEffect(() => () => { previewUrls.forEach((url) => URL.revokeObjectURL(url)); }, [previewUrls]);
 
   useLayoutEffect(() => {
     if (sessionCaret.current === null) return;
@@ -221,7 +267,7 @@ export default function ResultsUploadPage() {
         sheetId: upload.sheetId,
         objectKey: upload.objectKey,
         title,
-        courseCode: courseCode || null,
+        courseCode,
         level,
         semester,
         session,
@@ -287,7 +333,7 @@ export default function ResultsUploadPage() {
   return (
     <div className="relative">
       <ResultsBackdrop />
-      <div className="relative mx-auto w-full max-w-[640px] px-[18px] pb-32 pt-3">
+      <div className="relative mx-auto w-full max-w-[640px] px-[18px] pb-40 pt-3">
         <header className="results-rise mb-5 flex items-center gap-3">
           <button type="button" onClick={back} disabled={stage === 'processing'} aria-label="Back to results" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40" style={{ color: tk.text, background: surface, border: `1px solid ${tk.cardBorder}` }}>
             <ChevronLeft size={20} />
@@ -363,7 +409,7 @@ export default function ResultsUploadPage() {
         )}
 
         {(stage === 'review' || isUploading) && compressed && (
-          <div className="results-rise space-y-5">
+          <div className="results-rise space-y-4">
             <CompressCard originalBytes={compressed.originalBytes} compressedBytes={compressed.pdf.size} pageCount={compressed.pageCount} />
 
             {compressed.pdf.size > 3 * 1024 * 1024 && (
@@ -372,14 +418,96 @@ export default function ResultsUploadPage() {
               </p>
             )}
 
-            <section>
-              <label>
-                {label('Course')}
-                <input value={courseTitle} onChange={(event) => { setCourseTitle(event.target.value); setDuplicateError(''); }} disabled={isUploading} maxLength={160} placeholder="EEE 301 · Circuit Theory II" className="h-[54px] w-full rounded-2xl px-4 text-[15px] outline-none transition-shadow focus:shadow-[0_0_0_3px_rgba(255,104,3,.25)]" style={inputStyle} />
+            {previewUrls.length > 0 && (
+              <section>
+                <div className="mb-2 flex items-center justify-between">
+                  {label('Your pages')}
+                  <span className="mb-2 text-[11px]" style={{ color: tk.textSec }}>Tap one to zoom and check reg numbers</span>
+                </div>
+                <div data-no-swipe className="-mx-[18px] flex gap-2.5 overflow-x-auto px-[18px] pb-1 [scrollbar-width:none]">
+                  {previewUrls.map((url, index) => (
+                    <button
+                      key={url}
+                      type="button"
+                      onClick={() => { setZoomIndex(index); setZoomedIn(false); }}
+                      aria-label={`View page ${index + 1}`}
+                      className="relative h-[116px] w-[88px] shrink-0 overflow-hidden rounded-xl transition-transform active:scale-[0.97]"
+                      style={{ border: `1px solid ${tk.cardBorder}`, background: '#F4ECDD', boxShadow: tk.shadow }}
+                    >
+                      <img src={url} alt="" className="h-full w-full object-cover object-top" />
+                      <span className="absolute bottom-1 left-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold" style={{ background: 'rgba(15,7,3,.72)', color: '#FFFFFF' }}>{index + 1}</span>
+                      <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full" style={{ background: 'rgba(15,7,3,.6)', color: '#FFFFFF' }}><ZoomIn size={11} /></span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* 1 · Course */}
+            <section className="rounded-[24px] p-4" style={sectionStyle}>
+              <SectionHead n={1} title="Which course?" hint="Students will see it exactly like this" tk={tk} />
+
+              <div className="mb-4 flex items-center gap-3 rounded-2xl p-3" style={{ background: controlSurface, border: `1px solid ${tk.cardBorder}` }} aria-label="Preview of how the result will look">
+                <span
+                  aria-hidden="true"
+                  className="relative flex h-[52px] w-[42px] shrink-0 flex-col gap-[4px] overflow-hidden rounded-[9px] px-[6px] pt-[8px]"
+                  style={{ background: tk.isLight ? '#FBF6EE' : '#F4ECDD', border: `1px solid ${tk.primaryRing}`, boxShadow: `0 8px 16px -8px ${accent}` }}
+                >
+                  {[100, 78, 92, 64, 84].map((w, i) => (
+                    <span key={i} className="block h-[3px] rounded-full" style={{ width: `${w}%`, background: i === 2 ? accent : 'rgba(15,7,3,.22)' }} />
+                  ))}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-extrabold tracking-[.06em]" style={{ background: `color-mix(in srgb, ${accent} 16%, ${surface})`, color: tk.isLight ? tk.text : accent }}>
+                      {courseCode || 'CODE'}
+                    </span>
+                    <span className="truncate text-[11px] font-bold uppercase tracking-[.12em]" style={{ color: tk.textTer }}>{formatResultType(resultType)}</span>
+                  </span>
+                  <span className="mt-1 block truncate text-[15px] font-semibold" style={{ color: name || courseCode ? tk.text : tk.textTer }}>
+                    {name || (courseCode ? 'Course title (optional)' : 'Your course appears here')}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs" style={{ color: tk.textSec }}>
+                    {level || 'Level'} · {session || 'Session'} · {formatSemester(semester)}
+                  </span>
+                </span>
+              </div>
+
+              <label className="block">
+                {label('Course code')}
+                <input
+                  value={courseCodeInput}
+                  onChange={(event) => { setCourseCodeInput(event.target.value.toUpperCase()); setDuplicateError(''); }}
+                  onBlur={() => setCourseCodeInput(normalizeCourseCode(courseCodeInput))}
+                  disabled={isUploading}
+                  maxLength={20}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="EEE 301"
+                  className="h-[54px] w-full rounded-2xl px-4 text-[17px] font-bold tracking-[.06em] outline-none transition-shadow focus:shadow-[0_0_0_3px_rgba(255,104,3,.25)]"
+                  style={inputStyle}
+                />
               </label>
-              <p className="mt-1.5 text-xs" style={{ color: tk.textTer }}>Tip: put the course code first, then “·”, then the name.</p>
+              {courseCodeInput && !codeOk
+                ? <p className="mt-1.5 text-xs" style={{ color: tk.danger }}>Use a code with letters and numbers, like EEE 301.</p>
+                : <p className="mt-1.5 text-xs" style={{ color: tk.textTer }}>Just the code, for example EEE 301 or MTH 305.</p>}
+
+              <label className="mt-4 block">
+                {label('Course title (optional)')}
+                <input
+                  value={courseName}
+                  onChange={(event) => { setCourseName(event.target.value); setDuplicateError(''); }}
+                  disabled={isUploading}
+                  maxLength={COURSE_NAME_MAX}
+                  placeholder="Circuit Theory II"
+                  className="h-[54px] w-full rounded-2xl px-4 text-[15px] outline-none transition-shadow focus:shadow-[0_0_0_3px_rgba(255,104,3,.25)]"
+                  style={inputStyle}
+                />
+              </label>
+
               {duplicateError && (
-                <div className="mt-2 space-y-2">
+                <div className="mt-3 space-y-2">
                   <p className="text-sm" style={{ color: tk.danger }}>{duplicateError}</p>
                   {duplicateSheet?.is_mine && (
                     <button type="button" onClick={() => setCancelOpen(true)} className="min-h-11 rounded-xl px-3 text-sm font-semibold" style={{ color: warmText, background: accentSurface }}>
@@ -388,14 +516,16 @@ export default function ResultsUploadPage() {
                   )}
                 </div>
               )}
-              {title.length > 160 && <p className="mt-1.5 text-sm" style={{ color: tk.danger }}>Course title must be 160 characters or fewer.</p>}
             </section>
 
-            <section>
+            {/* 2 · Period */}
+            <section className="rounded-[24px] p-4" style={sectionStyle}>
+              <SectionHead n={2} title="Which level and semester?" hint="So the right students find it" tk={tk} />
+
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10.5px] font-bold uppercase tracking-[.16em]" style={{ color: tk.textTer }}>Level</span>
+                {label('Level')}
                 {context.group.duration_known && context.group.course_duration && (
-                  <span className="rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[.1em]" style={{ color: warmText, background: accentSurface }}>{context.group.course_duration}-year programme</span>
+                  <span className="mb-2 rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[.1em]" style={{ color: warmText, background: accentSurface }}>{context.group.course_duration}-year programme</span>
                 )}
               </div>
               <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${context.levels.length <= 4 ? 4 : 3}, minmax(0, 1fr))` }}>
@@ -428,35 +558,19 @@ export default function ResultsUploadPage() {
                   Entry {context.group.entry_year} · you are in {context.group.current_level} · later levels unlock as your class is promoted
                 </p>
               )}
-            </section>
 
-            <section>
-              {label('Semester')}
-              <div className="grid grid-cols-2 gap-[3px] rounded-2xl p-[3px]" style={{ background: surface, border: `1px solid ${tk.cardBorder}` }}>
-                {[1, 2].map((value) => (
-                  <button key={value} type="button" disabled={isUploading} onClick={() => setSemester(value)} aria-pressed={semester === value} className="min-h-11 rounded-[13px] text-sm font-bold transition-all" style={{ color: semester === value ? '#0F0703' : tk.textSec, background: semester === value ? tk.gradOrange : 'transparent', boxShadow: semester === value ? '0 6px 14px -6px rgba(255,104,3,.7)' : 'none' }}>
-                    {value === 1 ? 'First' : 'Second'}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section>
-              {label('Result type')}
-              <div data-no-swipe className="-mx-[18px] flex gap-2 overflow-x-auto px-[18px] [scrollbar-width:none]">
-                {TYPES.map((item) => {
-                  const active = resultType === item.id;
-                  return (
-                    <button key={item.id} type="button" disabled={isUploading} onClick={() => setResultType(item.id)} aria-pressed={active} className="h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold" style={{ background: active ? accentSurface : surface, color: active ? warmText : tk.textSec, border: `1px solid ${active ? tk.primaryRing : tk.cardBorder}` }}>
-                      {active && <Check size={13} className="mr-1 inline -mt-0.5" />}{item.label}
+              <div className="mt-4">
+                {label('Semester')}
+                <div className="grid grid-cols-2 gap-[3px] rounded-2xl p-[3px]" style={{ background: controlSurface, border: `1px solid ${tk.cardBorder}` }}>
+                  {[1, 2].map((value) => (
+                    <button key={value} type="button" disabled={isUploading} onClick={() => setSemester(value)} aria-pressed={semester === value} className="min-h-11 rounded-[13px] text-sm font-bold transition-all" style={{ color: semester === value ? '#0F0703' : tk.textSec, background: semester === value ? tk.gradOrange : 'transparent', boxShadow: semester === value ? '0 6px 14px -6px rgba(255,104,3,.7)' : 'none' }}>
+                      {value === 1 ? 'First' : 'Second'}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
-            </section>
 
-            <section>
-              <label>
+              <label className="mt-4 block">
                 {label('Session · auto-filled')}
                 <input
                   ref={sessionInput}
@@ -486,6 +600,21 @@ export default function ResultsUploadPage() {
                 : <span className="mt-1.5 block text-xs" style={{ color: tk.textTer }}>Change it only when posting an older result.</span>}
             </section>
 
+            {/* 3 · Type */}
+            <section className="rounded-[24px] p-4" style={sectionStyle}>
+              <SectionHead n={3} title="What kind of result?" tk={tk} />
+              <div data-no-swipe className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+                {TYPES.map((item) => {
+                  const active = resultType === item.id;
+                  return (
+                    <button key={item.id} type="button" disabled={isUploading} onClick={() => setResultType(item.id)} aria-pressed={active} className="h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold" style={{ background: active ? accentSurface : controlSurface, color: active ? warmText : tk.textSec, border: `1px solid ${active ? tk.primaryRing : tk.cardBorder}` }}>
+                      {active && <Check size={13} className="mr-1 inline -mt-0.5" />}{item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
             <label className="flex cursor-pointer items-start gap-3 rounded-2xl p-3.5" style={{ background: authorised ? successSurface : controlSurface, border: `1px solid ${authorised ? tk.mint : tk.cardBorder}` }}>
               <input type="checkbox" checked={authorised} disabled={isUploading} onChange={(event) => setAuthorised(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" style={{ accentColor: tk.primary }} />
               <span className="text-sm leading-snug" style={{ color: tk.text }}>
@@ -505,8 +634,10 @@ export default function ResultsUploadPage() {
                   <div className="h-full rounded-full transition-all" style={{ width: `${barWidth}%`, background: tk.gradGreen }} />
                 </div>
               )}
-              <p className="mb-2 truncate text-center text-xs" style={{ color: tk.textSec }}>
-                {level || 'Level'} · {session || 'Session'} · {formatSemester(semester)}
+              <p className="mb-2 truncate text-center text-xs" style={{ color: !isUploading && missingHint ? warmText : tk.textSec }}>
+                {!isUploading && missingHint
+                  ? missingHint
+                  : `${courseCode || 'Course'} · ${level || 'Level'} · ${session || 'Session'} · ${formatSemester(semester)}`}
               </p>
               <button type="button" disabled={!formValid || isUploading} onClick={() => void submitUpload()} className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[18px] font-bold transition-opacity disabled:opacity-50" style={{ background: tk.gradOrange, color: '#0F0703', boxShadow: formValid ? '0 14px 30px -12px rgba(255,104,3,.8)' : 'none' }}>
                 {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
@@ -514,6 +645,31 @@ export default function ResultsUploadPage() {
               </button>
             </div>
           </footer>
+        )}
+
+        {zoomIndex !== null && previewUrls[zoomIndex] && (
+          <div className="fixed inset-0 z-[130] flex flex-col" style={{ background: 'rgba(8,4,2,.94)' }} role="dialog" aria-label={`Page ${zoomIndex + 1} preview`}>
+            <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-[calc(12px+env(safe-area-inset-top))]">
+              <p className="text-sm font-semibold" style={{ color: '#FFFFFF' }}>Page {zoomIndex + 1} of {previewUrls.length}</p>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setZoomedIn((value) => !value)} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold" style={{ background: 'rgba(255,255,255,.12)', color: '#FFFFFF' }}>
+                  <ZoomIn size={16} /> {zoomedIn ? 'Fit page' : 'Zoom in'}
+                </button>
+                <button type="button" onClick={() => setZoomIndex(null)} aria-label="Close preview" className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: 'rgba(255,255,255,.12)', color: '#FFFFFF' }}>
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div data-no-swipe className="min-h-0 flex-1 overflow-auto px-3 pb-3">
+              <img src={previewUrls[zoomIndex]} alt={`Page ${zoomIndex + 1}`} className="mx-auto block rounded-lg" style={zoomedIn ? { width: '230%', maxWidth: 'none' } : { maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
+            </div>
+            {previewUrls.length > 1 && (
+              <div className="flex items-center justify-center gap-3 pb-[calc(14px+env(safe-area-inset-bottom))] pt-1">
+                <button type="button" disabled={zoomIndex === 0} onClick={() => { setZoomIndex(zoomIndex - 1); setZoomedIn(false); }} className="h-11 rounded-xl px-5 text-sm font-semibold disabled:opacity-40" style={{ background: 'rgba(255,255,255,.12)', color: '#FFFFFF' }}>Previous</button>
+                <button type="button" disabled={zoomIndex === previewUrls.length - 1} onClick={() => { setZoomIndex(zoomIndex + 1); setZoomedIn(false); }} className="h-11 rounded-xl px-5 text-sm font-semibold disabled:opacity-40" style={{ background: 'rgba(255,255,255,.12)', color: '#FFFFFF' }}>Next</button>
+              </div>
+            )}
+          </div>
         )}
 
         <ConfirmDialog
