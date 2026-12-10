@@ -1,0 +1,1 @@
+-- Not reversible by design (the previous value was NULL). To undo: UPDATE organization_groups SET course_duration = NULL WHERE course_duration IN (5,6) AND <you know it was inferred>;

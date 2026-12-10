@@ -26,7 +26,9 @@
  *     in Science, Physical Sciences or Computing.
  *   - Different faculty names: Engineering is "Faculty of Technology" at OAU and UI; UNILAG split its Faculty
  *     of Science into Life Sciences, Physical and Earth Sciences and Computing and Informatics.
- *   - Programme length: Engineering and Agriculture are 5-year degrees at UNN, UNIZIK and OAU.
+ *   - Programme length: Engineering and Agriculture are 5-year degrees (UNN, UNIZIK, OAU). Pharmacy is the
+ *     6-year Pharm.D and Veterinary Medicine is a 6-year DVM (UNN, UNILORIN, FUNAAB). Direct Entry students
+ *     skip 100L, so their programme is one year shorter; length is stored per class, never per department.
  *
  * So the helpers below (1) treat spelling and word-order variants as the same name, (2) warn, never block,
  * when a new department overlaps an existing one, and (3) leave genuine pairs like Electrical + Electronic
@@ -41,6 +43,8 @@ export interface CatalogDepartment {
   aliases?: string[];
   /** One short line shown under the option so a founder can tell near-identical names apart. */
   note?: string;
+  /** Years of study when this one department differs from its faculty and DEPARTMENT_YEARS. Rarely needed. */
+  years?: number;
 }
 export interface CatalogFaculty {
   id: string;
@@ -53,11 +57,12 @@ export interface CatalogFaculty {
   departments: CatalogDepartment[];
 }
 
-const d = (name: string, short: string, aliases?: string[], note?: string): CatalogDepartment => ({
+const d = (name: string, short: string, aliases?: string[], note?: string, years?: number): CatalogDepartment => ({
   name,
   short,
   ...(aliases ? { aliases } : {}),
   ...(note ? { note } : {}),
+  ...(years ? { years } : {}),
 });
 
 export const COMMON_FACULTIES: CatalogFaculty[] = [
@@ -105,7 +110,9 @@ export const COMMON_FACULTIES: CatalogFaculty[] = [
     d('Arabic', 'ARA'),
     d('Mass Communication', 'MAC'),
   ] },
-  { id: 'basic-medical', name: 'Faculty of Basic Medical Sciences', short: 'BMS', typicalYears: 5, departments: [
+  // No faculty-wide length here: Anatomy, Physiology and Biochemistry are 4 years; Medical Laboratory Science and
+  // Nursing Science (also listed here at UNN) are 5, set per department in DEPARTMENT_YEARS.
+  { id: 'basic-medical', name: 'Faculty of Basic Medical Sciences', short: 'BMS', departments: [
     d('Anatomy', 'ANA'), d('Physiology', 'PSL'), d('Biochemistry', 'BCH'), d('Medical Laboratory Science', 'MLS'),
     d('Nursing Science', 'NUR', ['Nursing']),
   ] },
@@ -168,8 +175,11 @@ export const COMMON_FACULTIES: CatalogFaculty[] = [
     d('Medicine and Surgery', 'MBBS'), d('Anaesthesia', 'ANE'), d('Community Medicine', 'COM'), d('Medical Biochemistry', 'MBC'),
     d('Paediatrics', 'PAE'), d('Surgery', 'SUR'),
   ] },
-  { id: 'pharmacy', name: 'Faculty of Pharmaceutical Sciences', short: 'PHARM', typicalYears: 5, departments: [
-    d('Pharmacy', 'PHM'), d('Clinical Pharmacy and Pharmacy Management', 'CPM'), d('Pharmaceutical Microbiology', 'PMB'),
+  // Pharmacy is now the 6-year Pharm.D (NUC and PCN, from 2016/17). UNN inducted its first Pharm.D graduates in
+  // February 2026; the 5-year B.Pharm is being phased out, so an older class may still be on 5 years.
+  { id: 'pharmacy', name: 'Faculty of Pharmaceutical Sciences', short: 'PHARM', typicalYears: 6, departments: [
+    d('Pharmacy', 'PHM', undefined, 'Pharm.D is 6 years (Direct Entry 5). Older B.Pharm classes are 5.'),
+    d('Clinical Pharmacy and Pharmacy Management', 'CPM'), d('Pharmaceutical Microbiology', 'PMB'),
     d('Pharmaceutical Chemistry', 'PCH'), d('Pharmacology and Toxicology', 'PTX'), d('Pharmacognosy', 'PCG'),
   ] },
   { id: 'physical', name: 'Faculty of Physical Sciences', short: 'PHS', aliases: ['Faculty of Physical and Earth Sciences'], departments: [
@@ -195,8 +205,10 @@ export const COMMON_FACULTIES: CatalogFaculty[] = [
     d('Public Administration and Local Government', 'PAL'), d('Public Administration', 'PAD'),
     d('Social Work', 'SWK'), d('Library and Information Science', 'LIS'), d('Mass Communication', 'MAC'),
   ] },
-  { id: 'veterinary', name: 'Faculty of Veterinary Medicine', short: 'VET', typicalYears: 5, departments: [
-    d('Veterinary Medicine', 'DVM'), d('Veterinary Anatomy', 'VAN'), d('Veterinary Physiology', 'VPH'), d('Veterinary Pathology', 'VPA'),
+  // DVM at UNN and FUNAAB: 6 years from 100L, 5 for Direct Entry (who start at 200L, "DVM I").
+  { id: 'veterinary', name: 'Faculty of Veterinary Medicine', short: 'VET', typicalYears: 6, departments: [
+    d('Veterinary Medicine', 'DVM', undefined, 'DVM is 6 years (Direct Entry 5)'),
+    d('Veterinary Anatomy', 'VAN'), d('Veterinary Physiology', 'VPH'), d('Veterinary Pathology', 'VPA'),
   ] },
   { id: 'vocational', name: 'Faculty of Vocational Teacher Education', short: 'FVTE', departments: [
     d('Agricultural Education', 'AGE'), d('Business Education', 'BUE'), d('Home Economics and Hospitality Management Education', 'HEH'),
@@ -217,15 +229,22 @@ export const COMMON_FACULTIES: CatalogFaculty[] = [
   ] },
 ];
 
-/** Departments whose usual length differs from their faculty's (keyed by departmentKey). Suggestion only. */
+/**
+ * Departments whose usual length differs from their faculty's (keyed by departmentKey). Suggestion only.
+ * Quantity Surveying and Building carry over from the earlier branch and are not yet checked against a school.
+ */
 const DEPARTMENT_YEARS: Record<string, number> = {
   architecture: 5,
+  'quantity-surveying': 5,
+  building: 5,
   'nursing-science': 5,
   'laboratory-medical-science': 5,
   'radiation-radiography-science': 5,
   'medical-rehabilitation': 5,
   physiotherapy: 5,
 };
+const ownYears = (key: string): number | undefined =>
+  (key && Object.prototype.hasOwnProperty.call(DEPARTMENT_YEARS, key) ? DEPARTMENT_YEARS[key] : undefined);
 
 /** Faculty ids, in the order a given school uses them. Keys are lowercase school names or abbreviations. */
 export const SCHOOL_FACULTY_ORDER: Record<string, string[]> = {
@@ -516,15 +535,68 @@ export function classifyDepartmentOptions(
   });
 }
 
+/* ------------------------------------------------------------------------------------------------
+ * Years of study. ONE pipeline, three entry points (suggestedYears, programYearsFor, yearsForDepartmentName).
+ * Only a starting point: the length is stored per class (organization_groups.course_duration), because one
+ * department can have classes of different lengths (a 5-year B.Pharm cohort beside a 6-year Pharm.D cohort,
+ * or Direct Entry students who skip 100L).
+ * ---------------------------------------------------------------------------------------------- */
+
 /**
- * Suggested course_duration (years) for a department: its own override, else its faculty's typical length, else 4.
- * Only a starting point. The school's handbook decides.
+ * Years of study from the name alone. Used only when we know nothing else: a name typed by hand and no
+ * recognisable faculty.
  */
-export function suggestedYears(facultyId: string | null | undefined, departmentName?: string | null): number {
-  const own = departmentName ? DEPARTMENT_YEARS[departmentKey(departmentName)] : undefined;
+export function inferProgramYears(departmentName: string, facultyName = ''): number {
+  const n = `${departmentName} ${facultyName}`.toLowerCase();
+  if (/(medicine and surgery|dentistry|veterinary|pharmacy|pharm\.?\s?d\b|pharmaceutical sciences|\bmbbs\b|\bbds\b|\bdvm\b)/.test(n)) return 6;
+  if (/(engineering|architecture|law\b|nursing|medical laboratory|radiograph|quantity surveying|building|medical rehabilitation|physiotherapy|optometry)/.test(n)) return 5;
+  return 4;
+}
+
+/**
+ * Order of preference: this department's own length, then the faculty's, then (only if the faculty is unknown)
+ * the faculties the catalog lists it under when they agree, then a guess from the name, then 4.
+ */
+function yearsFor(departmentName: string, faculty: CatalogFaculty | null, facultyName: string): number {
+  const hit = findCatalogDepartment(departmentName);
+  const own = hit?.department.years ?? ownYears(departmentKey(hit ? hit.department.name : departmentName));
   if (own) return own;
-  const faculty = COMMON_FACULTIES.find((f) => f.id === facultyId);
-  return faculty?.typicalYears ?? 4;
+  if (faculty) return faculty.typicalYears ?? 4;
+  if (hit) {
+    const lengths = hit.faculties.map((f) => f.typicalYears);
+    if (lengths.length > 0 && lengths.every((years) => years && years === lengths[0])) return lengths[0] as number;
+  }
+  return inferProgramYears(departmentName, facultyName);
+}
+
+/** Suggested course_duration (years) for a department inside a known faculty id. */
+export function suggestedYears(facultyId: string | null | undefined, departmentName?: string | null): number {
+  const faculty = COMMON_FACULTIES.find((f) => f.id === facultyId) ?? null;
+  return yearsFor(departmentName ?? '', faculty, '');
+}
+
+/** Same, when the page already holds the faculty object (it may be a renamed copy from facultiesForSchool). */
+export function programYearsFor(departmentName: string, faculty?: CatalogFaculty | null): number {
+  return yearsFor(departmentName, faculty ?? null, faculty?.name ?? '');
+}
+
+/** Same, when only names are known (a faculty group's name from the database, or none). */
+export function yearsForDepartmentName(departmentName: string, facultyName = ''): number {
+  return yearsFor(departmentName, facultyName ? matchFaculty(COMMON_FACULTIES, facultyName) ?? null : null, facultyName);
+}
+
+/** "100L".."{years}00L" */
+export function levelOptions(years: number): string[] {
+  const n = Math.min(9, Math.max(1, Math.floor(years) || 4));
+  return Array.from({ length: n }, (_, i) => `${(i + 1) * 100}L`);
+}
+
+/** Entry year implied by a level in the CURRENT academic session (session starts around September). */
+export function impliedEntryYear(level: string, now = new Date()): number | null {
+  const m = /^([1-9])00L$/.exec(level.trim().toUpperCase());
+  if (!m) return null;
+  const sessionStart = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  return sessionStart - (Number(m[1]) - 1);
 }
 
 /**

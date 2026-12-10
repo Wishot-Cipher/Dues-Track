@@ -26,6 +26,7 @@ import webpush from 'web-push';
 import { verifyMember, setCorsHeaders } from './_lib/auth.js';
 import { handleResults } from './_lib/results.js';
 import { handleOrgRoles } from './_lib/orgRoles.js';
+import { handleClassCleanup, runClassCleanup } from './_lib/classCleanup.js';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE;
@@ -37,7 +38,7 @@ if (vapidPublicKey && vapidPrivateKey) {
   webpush.setVapidDetails(vapidEmail, vapidPublicKey, vapidPrivateKey);
 }
 
-type Action = 'mark-read' | 'save-subscription' | 'send-push' | 'results' | 'org-roles';
+type Action = 'mark-read' | 'save-subscription' | 'send-push' | 'results' | 'org-roles' | 'class-cleanup';
 
 export default async function handler(req: any, res: any) {
   setCorsHeaders(req, res);
@@ -46,8 +47,16 @@ export default async function handler(req: any, res: any) {
   // Results Vault: daily cleanup of deleted result files (Vercel cron calls with GET).
   if (req.method === 'GET' && req.query?.action === 'results-purge') {
     if (!supabaseUrl || !serviceRole) return res.status(500).json({ error: 'Server configuration error' });
+    const cronSupabase = createClient(supabaseUrl, serviceRole);
+    // Same daily cron also runs the empty-class clean-up. It only runs for a request that
+    // carries CRON_SECRET (Vercel adds it automatically once CRON_SECRET is set).
+    const cronSecret = process.env.CRON_SECRET;
+    if (cronSecret && req.headers?.authorization === `Bearer ${cronSecret}`) {
+      const cleanup = await runClassCleanup(cronSupabase);
+      console.log('class-cleanup', JSON.stringify(cleanup));
+    }
     req.body = { op: 'purge' };
-    return handleResults(createClient(supabaseUrl, serviceRole), req, res);
+    return handleResults(cronSupabase, req, res);
   }
   if (req.method !== 'POST')    return res.status(405).json({ error: 'Method not allowed' });
 
@@ -63,6 +72,7 @@ export default async function handler(req: any, res: any) {
   // Results Vault: identity comes from the signed session token, not callerId.
   if (action === 'results') return handleResults(supabase, req, res);
   if (action === 'org-roles') return handleOrgRoles(supabase, req, res);
+  if (action === 'class-cleanup') return handleClassCleanup(supabase, req, res);
 
   // Universal auth gate
   const callerId = req.body?.callerId || req.body?.userId;

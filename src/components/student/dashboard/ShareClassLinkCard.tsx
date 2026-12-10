@@ -25,6 +25,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Share2, Copy, Check, Loader2, X, Link as LinkIcon, Info, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/config/supabase';
 import { getDashboardTokens, type ResolvedTheme } from '@/hooks/useTheme';
+import ClassQrCode from '@/components/student/dashboard/ClassQrCode';
 
 export interface ShareClassLinkCardProps {
   theme: ResolvedTheme;
@@ -535,6 +536,14 @@ This invite expires in 14 days.`
                     <Copy className="w-4 h-4 shrink-0" style={{ color: t.textSec }} />
                   )}
                 </button>
+              </div>
+
+              {/* QR: print it, or show it on a projector in class */}
+              <div className="px-5 mt-4" style={{ color: t.primary }}>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] mb-2 text-center" style={{ color: t.textTer }}>
+                  Or let them scan
+                </p>
+                <ClassQrCode url={joinUrl} label={className || orgName || 'class'} />
               </div>
 
               {/* Ready-made message — what gets pasted into WhatsApp etc.

@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, ShieldCheck, Building2, Banknote, GraduationCap, Siren,
-  Megaphone, Settings2, BarChart3, ScrollText, LogOut, Loader2, Mail, KeyRound,
+  Megaphone, Settings2, BarChart3, ScrollText, TrendingDown, Eraser, LogOut, Loader2, Mail, KeyRound,
   Check, CheckCircle2, AlertTriangle, RefreshCw, Clock, Vote, Menu, X,
   MoreHorizontal, XCircle, UserX, ShieldOff, ChevronDown, ChevronUp, Layers, Users,
 } from 'lucide-react';
@@ -35,6 +35,8 @@ import {
 } from '@/services/platformAdminService';
 import { useToast } from '@/hooks/useToast';
 import { Communications } from '@/components/platform/PlatformComms';
+import PlatformFunnel from '@/components/platform/PlatformFunnel';
+import PlatformCleanup from '@/components/platform/PlatformCleanup';
 import Pagination from '@/components/ui/Pagination';
 import { usePagination } from '@/hooks/usePagination';
 import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
@@ -1503,6 +1505,8 @@ const NAV = [
   { id: 'comms',        label: 'Comms',        icon: Megaphone       },
   { id: 'config',       label: 'Config',       icon: Settings2       },
   { id: 'analytics',    label: 'Analytics',    icon: BarChart3       },
+  { id: 'funnel',       label: 'Drop-offs',    icon: TrendingDown    },
+  { id: 'cleanup',      label: 'Cleanup',      icon: Eraser          },
   { id: 'audit',        label: 'Audit Trail',  icon: ScrollText      },
 ] as const;
 
@@ -1792,6 +1796,8 @@ useEffect(() => {
               {section === 'comms' && <Communications orgs={orgs} />}
               {section === 'config'       && <PlatformConfig />}
               {section === 'analytics'    && <GrowthAnalytics />}
+              {section === 'funnel'       && <PlatformFunnel />}
+              {section === 'cleanup'      && <PlatformCleanup />}
               {section === 'audit'        && <AuditTrail />}
             </motion.div>
           </AnimatePresence>

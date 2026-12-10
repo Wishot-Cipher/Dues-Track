@@ -38,7 +38,9 @@ import { APP_NAME } from '@/config/constants';
 import TrustBadge from '@/components/trust/TrustBadge';
 import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
 import CatalogPicker from '@/components/ui/CatalogPicker';
-import { facultiesForSchool, findFaculty } from '@/data/academicCatalog';
+import { facultiesForSchool, findFaculty, programYearsFor, impliedEntryYear } from '@/data/academicCatalog';
+import LevelPicker from '@/components/ui/LevelPicker';
+import { supabase } from '@/config/supabase';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
 import type { SeedInstitution } from '@/types/multiTenant';
@@ -446,6 +448,11 @@ export default function BringMySchoolPage() {
   const [deptCustom, setDeptCustom] = useState(false);
   const facultyOptions = useMemo(() => facultiesForSchool(form.orgShortName || form.orgName) , [form.orgShortName, form.orgName]);
   const chosenFaculty = findFaculty(facultyOptions, form.facultyName);
+  // Years of study follow the department (Engineering 5, Medicine 6, most others 4); editable.
+  const [programYears, setProgramYears] = useState(4);
+  useEffect(() => {
+    if (form.departmentName.trim()) setProgramYears(programYearsFor(form.departmentName, chosenFaculty));
+  }, [form.departmentName, chosenFaculty]);
   const setField = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -524,6 +531,19 @@ export default function BringMySchoolPage() {
       localStorage.setItem(SESSION_KEYS.GROUP_ID, res.group_id);
     } catch {
       // ignore — session keys are best-effort; user can still log in manually
+    }
+
+    // Save programme length + entry year so results offer every level (e.g. 500L for Engineering).
+    if (isAcademicType && res.group_id && res.member_id) {
+      try {
+        await supabase.rpc('set_group_set_fields', {
+          p_group_id: res.group_id,
+          p_caller_member_id: res.member_id,
+          p_entry_year: impliedEntryYear(form.userLevel),
+          p_current_level: form.userLevel || null,
+          p_course_duration: programYears,
+        });
+      } catch { /* best-effort: the class rep can set it later */ }
     }
 
     // Land the founder on their member dashboard — where the "Claim your
@@ -1035,7 +1055,16 @@ export default function BringMySchoolPage() {
                     ? 'e.g. 200L. Members who join this class inherit it; the class rep can bump it once a year.'
                     : 'e.g. Member, Worker'}
                 >
-                  <TextInput tk={tk} value={form.userLevel} onChange={(v) => setField('userLevel', v)} placeholder={levelPlaceholder} required={isAcademic} />
+                  {isAcademic ? (
+                    <LevelPicker
+                      value={form.userLevel}
+                      years={programYears}
+                      onChange={(v) => setField('userLevel', v)}
+                      onYearsChange={setProgramYears}
+                    />
+                  ) : (
+                    <TextInput tk={tk} value={form.userLevel} onChange={(v) => setField('userLevel', v)} placeholder={levelPlaceholder} required={isAcademic} />
+                  )}
                 </Field>
               </div>
             </Panel>
@@ -1139,6 +1168,9 @@ export default function BringMySchoolPage() {
               <p style={{ color: tk.textSec }}>
                 You'll land in your new organisation as the founding member at <strong style={{ color: tk.text }}>community</strong> trust.
                 A verified executive (HOD, treasurer, class rep) can later claim the role to lift the trust level — money, payouts, and member management unlock then.
+              </p>
+              <p className="mt-2" style={{ color: tk.textSec }}>
+                <strong style={{ color: tk.text }}>Heads up:</strong> if nobody else joins your class within 14 days, it is removed automatically along with your login, so we don't keep empty classes. You get reminders first, and you can extend the time once. Sharing your class link is the fastest way to keep it.
               </p>
             </div>
           </Panel>

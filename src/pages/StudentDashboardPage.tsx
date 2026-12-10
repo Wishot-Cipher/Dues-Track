@@ -47,6 +47,7 @@ import DueNextList, { type DueNextItem } from '@/components/student/dashboard/Du
 import OptionalContributions from '@/components/student/dashboard/OptionalContributions';
 import PayOnTimeCard from '@/components/student/dashboard/PayOnTimeCard';
 import ShareClassLinkCard from '@/components/student/dashboard/ShareClassLinkCard';
+import ClassCleanupNotice from '@/components/student/dashboard/ClassCleanupNotice';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 // ── Notice board (2026-06) ─────────────────────────────────────────
 import PlatformNoticeBoard from '@/components/student/dashboard/PlatformNoticeBoard';
@@ -401,6 +402,9 @@ export default function StudentDashboardPage() {
             />
           </div>
         </div>
+
+        {/* Only shows for a class nobody but the founder has joined (auto-removal countdown). */}
+        {groupId && mtMember?.id && <ClassCleanupNotice theme={theme} groupId={groupId} />}
 
         {/* Share link is useful, but secondary to current dues and events. */}
         {orgSlug && groupId && mtMember?.id && (
