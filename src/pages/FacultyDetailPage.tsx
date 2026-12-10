@@ -42,7 +42,7 @@ import Pagination from '@/components/ui/Pagination';
 import { usePagination } from '@/hooks/usePagination';
 import { organizationService } from '@/services/organizationService';
 import TrustBadge from '@/components/trust/TrustBadge';
-import { AddButton, AddTile, InviteButton, NoMatchCard } from '@/components/structure/AddStructure';
+import { AddLink, InviteButton, NoMatchCard } from '@/components/structure/AddStructure';
 import { findSimilarNames } from '@/data/academicCatalog';
 import { useThemeTokens, type ThemeTokens } from '@/hooks/useThemeTokens';
 import type {
@@ -322,7 +322,6 @@ export default function FacultyDetailPage() {
           </p>
           <div className="flex items-center gap-2 shrink-0">
             <InviteButton url={inviteUrl} noun={groupLabel} />
-            <AddButton noun={groupLabel} onClick={() => goToRegister()} />
           </div>
         </motion.div>
 
@@ -440,14 +439,10 @@ export default function FacultyDetailPage() {
                   onClick={() => openGroup(g)}
                 />
               ))}
-              {onLastPage && (
-                <AddTile
-                  noun={groupLabel}
-                  query={searching ? query : undefined}
-                  onClick={() => goToRegister(searching ? query : undefined)}
-                />
-              )}
             </div>
+          )}
+          {onLastPage && pageItems.length > 0 && (
+            <AddLink noun={groupLabel} onClick={() => goToRegister(searching ? query : undefined)} />
           )}
           {pageCount > 1 && (
             <Pagination

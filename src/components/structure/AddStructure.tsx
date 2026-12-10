@@ -115,6 +115,27 @@ export function InviteButton({ url, noun }: { url?: string; noun: string }) {
   );
 }
 
+// ── Quiet footer link ────────────────────────────────────────────────────────
+// Most visitors only browse. The few who set things up (class reps, finsecs) know what they are looking for,
+// so this is a small line under the list, not a button competing with the content.
+
+export function AddLink({ noun, onClick }: { noun: string; onClick: () => void }) {
+  const tk = useThemeTokens();
+  return (
+    <p className="pt-4 text-center text-[11.5px]" style={{ color: tk.textTer }}>
+      Not listed?{' '}
+      <button
+        type="button"
+        onClick={onClick}
+        className="font-semibold underline underline-offset-2"
+        style={{ color: tk.primary }}
+      >
+        Add your {lower(noun)}
+      </button>
+    </p>
+  );
+}
+
 // ── Dashed tile for the end of a list or grid ────────────────────────────────
 
 export function AddTile({

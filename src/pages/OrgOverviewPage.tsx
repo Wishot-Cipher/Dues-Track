@@ -45,7 +45,7 @@ import { organizationService } from '@/services/organizationService';
 import { useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
 import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
 import { findSimilarNames } from '@/data/academicCatalog';
-import { AddButton, AddTile, InviteButton } from '@/components/structure/AddStructure';
+import { AddButton, AddLink, InviteButton } from '@/components/structure/AddStructure';
 import type { Organization, OrganizationGroup, TrustLevel } from '@/types/multiTenant';
 import TrustBadge from '@/components/trust/TrustBadge';
 
@@ -777,7 +777,6 @@ export default function OrgOverviewPage() {
             </p>
             <div className="flex items-center gap-2 shrink-0">
               <InviteButton url={inviteUrl} noun={unitLabel} />
-              <AddButton noun={unitLabel} onClick={goToAddFaculty} />
             </div>
           </motion.div>
 
@@ -1002,10 +1001,10 @@ export default function OrgOverviewPage() {
                               onClick={() => handleGroupClick(g)}
                             />
                           ))}
-                          {onLastFacultyPage && (
-                            <AddTile noun={unitLabel} onClick={goToAddFaculty} />
-                          )}
                         </div>
+                        {onLastFacultyPage && (
+                          <AddLink noun={unitLabel} onClick={goToAddFaculty} />
+                        )}
                         <Pagination
                           page={page} total={faculties.length}
                           onChange={p => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
@@ -1091,7 +1090,7 @@ export default function OrgOverviewPage() {
                   <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: tk.primary }} />
                   <p className="text-[11px] leading-5" style={{ color: tk.textSec }}>
                     {hasFacultyStructure
-                      ? `Can't find your class? Search all classes, or tap "Add ${unitLabel.toLowerCase()}" if yours isn't listed.`
+                      ? `Can't find your class? Search all classes above.`
                       : `Select your ${groupLabel.toLowerCase()} to access your scoped login.`}
                   </p>
                 </div>

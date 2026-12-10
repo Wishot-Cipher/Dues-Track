@@ -272,6 +272,7 @@ export default function LandingPage() {
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [tooShort, setTooShort] = useState(false);
   const [slugInput, setSlugInput] = useState('');
   const [slugValid, setSlugValid] = useState<boolean | null>(null);
   const [intent, setIntent] = useState<'member' | 'setup'>('member');
@@ -289,6 +290,7 @@ export default function LandingPage() {
   /* ── Search ── */
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
+    setTooShort(false);
     if (query.length < 2) { setSearchResults([]); setHasSearched(false); return; }
     setSearching(true);
     setHasSearched(true);
@@ -604,8 +606,16 @@ export default function LandingPage() {
               )}
             </AnimatePresence>
 
-            {/* Input row */}
-            <div
+            {/* Input row. A real form so Enter and the button both work. */}
+            <form
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (searchQuery.trim().length < 2) { setTooShort(true); searchInputRef.current?.focus(); return; }
+                handleSearch(searchQuery.trim());
+                // Put the keyboard away so the results are visible on phones.
+                searchInputRef.current?.blur();
+              }}
               className="relative flex items-center rounded-2xl overflow-hidden transition-all"
               style={searchSurface}
             >
@@ -648,14 +658,19 @@ export default function LandingPage() {
                 )}
               </AnimatePresence>
               <button
-                type="button"
-                onClick={() => { if (searchQuery.length >= 2) handleSearch(searchQuery); else searchInputRef.current?.focus(); }}
-                className="m-2 flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-white sm:px-5"
+                type="submit"
+                disabled={searching}
+                className="m-2 flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-white disabled:opacity-70 sm:px-5"
                 style={{ background: t.gradOrange }}
               >
-                Search
+                {searching ? 'Searching…' : 'Search'}
               </button>
-            </div>
+            </form>
+            {tooShort && (
+              <p role="status" className="mt-2 text-xs font-semibold" style={{ color: t.primary }}>
+                Type at least 2 letters of your school's name, then tap Search.
+              </p>
+            )}
 
             {/* Quick picks: most people never need to type */}
             {!hasSearched && (
