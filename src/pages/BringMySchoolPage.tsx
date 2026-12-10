@@ -1140,6 +1140,9 @@ export default function BringMySchoolPage() {
                 You'll land in your new organisation as the founding member at <strong style={{ color: tk.text }}>community</strong> trust.
                 A verified executive (HOD, treasurer, class rep) can later claim the role to lift the trust level — money, payouts, and member management unlock then.
               </p>
+              <p className="mt-2" style={{ color: tk.textSec }}>
+                <strong style={{ color: tk.text }}>Heads up:</strong> if nobody else joins your class within 14 days, it is removed automatically along with your login, so we don't keep empty classes. You get reminders first, and you can extend the time once. Sharing your class link is the fastest way to keep it.
+              </p>
             </div>
           </Panel>
         )}

@@ -584,7 +584,7 @@ export default function LandingPage() {
             <ol className="mt-3 space-y-2 text-sm" style={{ color: t.textSec }}>
               <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>1</span> Pick your school (or add it)</li>
               <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>2</span> Choose your faculty and department</li>
-              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>3</span> Share the class link with your group</li>
+              <li className="flex gap-3"><span className="font-extrabold" style={{ color: t.primary }}>3</span> Share the class link with your group (a class nobody joins within 14 days is removed)</li>
             </ol>
             <button
               type="button"
