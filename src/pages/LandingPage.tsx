@@ -83,9 +83,9 @@ export default function LandingPage() {
       <nav className="relative z-20 mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8 sm:pt-7">
         <Wordmark t={t} isLight={isLight} size="md" />
         <div className="flex items-center gap-3">
-          <a href="#how-it-works" className="px-1 py-2.5 text-sm font-bold sm:text-[15px]" style={{ color: link }}>
-            How it works
-          </a>
+          <Link to="/how-it-works" className="px-1 py-2.5 text-sm font-bold sm:text-[15px]" style={{ color: link }}>
+            About us
+          </Link>
           <ThemeSwitcher size={32} />
         </div>
       </nav>
