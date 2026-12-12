@@ -76,7 +76,11 @@ export const ORG_TIER_CONFIG: Record<OrganizationType, OrgTier[]> = {
 
 /** The ordered tier list (top → leaf) for an org type. */
 export function getOrgTiers(type: OrganizationType | string | null | undefined): OrgTier[] {
-  return ORG_TIER_CONFIG[(type as OrganizationType)] ?? ORG_TIER_CONFIG.association
+  const known = ORG_TIER_CONFIG[(type as OrganizationType)]
+  if (known) return known
+  // Polytechnics, colleges of education, monotechnics and seminaries share the university structure
+  // (faculty/school > department > class). Anything else unknown falls back to association.
+  return isAcademicOrgType(type) ? ORG_TIER_CONFIG.university : ORG_TIER_CONFIG.association
 }
 
 /** Human label for a canonical kind under a given org type. */
@@ -104,8 +108,12 @@ export function orgUsesTier(
  * Non-academic orgs (church, club, association, cooperative, ngo, other)
  * skip these fields in onboarding and signup.
  */
+export const ACADEMIC_ORG_TYPES = [
+  'university', 'school', 'polytechnic', 'college_of_education', 'monotechnic', 'seminary', 'college',
+] as const
+
 export function isAcademicOrgType(type: OrganizationType | string | null | undefined): boolean {
-  return type === 'university' || type === 'school';
+  return (ACADEMIC_ORG_TYPES as readonly string[]).includes(type ?? '');
 }
 
 /**

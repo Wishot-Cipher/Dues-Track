@@ -24,6 +24,7 @@ import { getDashboardTokens, useTheme } from '@/hooks/useTheme';
 import { useNavigate, useParams, Link, useSearchParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import PageWrapper from '@/components/ui/PageWrapper';
+import InviteCodeInline from '@/components/auth/InviteCodeInline';
 import { organizationService } from '@/services/organizationService';
 import type { Organization, OrganizationGroup } from '@/types/multiTenant';
 import { APP_NAME } from '@/config/constants';
@@ -902,6 +903,8 @@ export default function OrgLoginPage() {
                 </span>
               </motion.button>
             </motion.form>
+
+            {orgSlug && <InviteCodeInline orgSlug={orgSlug} color={color} tk={tk} />}
 
             {/* Footer */}
             <motion.p

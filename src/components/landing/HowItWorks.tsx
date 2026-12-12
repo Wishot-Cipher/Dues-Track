@@ -8,8 +8,8 @@ import { Lock, Receipt, GraduationCap } from 'lucide-react';
 import type { DashboardTokens } from '@/hooks/useTheme';
 
 const STEPS = [
-  { title: 'Search your school', body: 'Type its name or short code.' },
-  { title: 'Open your class', body: 'Pick your faculty, department and class.' },
+  { title: 'Search your organization', body: 'A school, church, club or association. Type its name or short code.' },
+  { title: 'Open your group', body: 'Pick your class, department, branch or unit.' },
   { title: 'Pay and get a receipt', body: 'Your records are kept for you.' },
 ];
 
