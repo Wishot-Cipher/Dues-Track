@@ -37,6 +37,7 @@ import { organizationService } from '@/services/organizationService';
 import { APP_NAME } from '@/config/constants';
 import TrustBadge from '@/components/trust/TrustBadge';
 import ProfessionalDropdown from '@/components/ui/ProfessionalDropdown';
+import { isAcademicOrgType } from '@/config/constants';
 import CatalogPicker from '@/components/ui/CatalogPicker';
 import { facultiesForSchool, findFaculty, programYearsFor, impliedEntryYear } from '@/data/academicCatalog';
 import LevelPicker from '@/components/ui/LevelPicker';
@@ -358,9 +359,7 @@ export default function BringMySchoolPage() {
       // because `isAcademicType` is declared a few lines below
       // (const TDZ), so referring to it here errors at runtime.
       (
-        !(form.orgType === 'university' || form.orgType === 'polytechnic'
-          || form.orgType === 'college_of_education' || form.orgType === 'monotechnic'
-          || form.orgType === 'seminary')
+        !isAcademicOrgType(form.orgType)
         || form.userLevel.trim().length > 0
       )
     );
@@ -368,9 +367,7 @@ export default function BringMySchoolPage() {
 
   // Convenience flags re-used across step rendering + the live preview.
   const isAcademicType = useMemo(() => {
-    const t = form.orgType;
-    return t === 'university' || t === 'polytechnic'
-      || t === 'college_of_education' || t === 'monotechnic' || t === 'seminary';
+    return isAcademicOrgType(form.orgType);
   }, [form.orgType]);
 
   // Per-step validation. Returns an error message (string) when the
@@ -934,8 +931,7 @@ export default function BringMySchoolPage() {
             (church → first ministry; club → first chapter; uni → first class). */}
         {step === 2 && (() => {
           const t = form.orgType;
-          const isAcademic = t === 'university' || t === 'polytechnic'
-            || t === 'college_of_education' || t === 'monotechnic' || t === 'seminary';
+          const isAcademic = isAcademicOrgType(t);
           const sectionTitle = isAcademic
             ? 'Your faculty and class'
             : t === 'church'

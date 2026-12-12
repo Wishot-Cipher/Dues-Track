@@ -1,5 +1,5 @@
 /**
- * SchoolSearch — the one job of the home page: find your school.
+ * SchoolSearch — the one job of the home page: find your school or organization.
  *
  * Owns the search box, the quick-pick chips, the results dropdown and the
  * "is it already here?" dialog shown before someone sets up a duplicate.
@@ -188,14 +188,14 @@ export default function SchoolSearch({
         style={surface}
       >
         <Search className="w-5 h-5 shrink-0" style={{ color: focused ? t.primary : t.textTer }} aria-hidden />
-        <label htmlFor="pvx-school-search" className="sr-only">Search your school</label>
+        <label htmlFor="pvx-school-search" className="sr-only">Search your school or organization</label>
         <input
           id="pvx-school-search"
           ref={inputRef}
           type="search"
           enterKeyHint="search"
           autoComplete="off"
-          placeholder="Search your school"
+          placeholder="Search by name"
           value={query}
           onChange={(e) => runSearch(e.target.value)}
           onFocus={() => { setFocused(true); trackFunnel('landing_search_focus', {}, true); }}
@@ -215,7 +215,7 @@ export default function SchoolSearch({
 
       {tooShort && (
         <p role="status" className="mt-2 text-xs font-semibold" style={{ color: t.primary }}>
-          Type at least 2 letters of your school's name, then tap Search.
+          Type at least 2 letters of its name, then tap Search.
         </p>
       )}
 
@@ -241,7 +241,7 @@ export default function SchoolSearch({
 
       {setupMode && !hasSearched && (
         <p className="mt-4 text-sm leading-6" style={{ color: t.textSec }}>
-          Setting up a class? Search your school first. Most are already here, so you can add your class to it.
+          Setting up a group? Search first. If your school or organization is already here, you can add your group to it.
         </p>
       )}
 

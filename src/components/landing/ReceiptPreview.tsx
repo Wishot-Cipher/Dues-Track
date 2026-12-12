@@ -35,7 +35,7 @@ export default function ReceiptPreview({ t, isLight }: { t: DashboardTokens; isL
           className="mt-5 space-y-3 py-4 text-sm"
           style={{ borderTop: `1px dashed ${t.cardBorder}`, borderBottom: `1px dashed ${t.cardBorder}` }}
         >
-          {[['Class', 'Your class name'], ['Due', 'Class dues']].map(([k, v]) => (
+          {[['Group', 'Your group'], ['Due', 'Group dues']].map(([k, v]) => (
             <div key={k} className="flex justify-between">
               <span style={{ color: t.textSec }}>{k}</span>
               <span className="font-bold" style={{ color: t.text }}>{v}</span>

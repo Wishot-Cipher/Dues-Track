@@ -5,6 +5,22 @@ import { defineConfig } from "vite"
 import { VitePWA } from 'vite-plugin-pwa'
 import fs from "node:fs"
 
+// One id per build (ms since epoch). The app compares it with /version.json to know when a newer deploy exists.
+// PVX_MIN_BUILD (optional env on Vercel): builds older than this must update before use.
+const BUILD_ID = Date.now()
+const versionFilePlugin = () => ({
+  name: "pvx-version-file",
+  apply: "build" as const,
+  generateBundle(this: { emitFile: (f: { type: "asset"; fileName: string; source: string }) => void }) {
+    const min = Number(process.env.PVX_MIN_BUILD || 0)
+    this.emitFile({
+      type: "asset",
+      fileName: "version.json",
+      source: JSON.stringify({ build: BUILD_ID, min: Number.isFinite(min) && min > 0 ? min : 0 }),
+    })
+  },
+})
+
 // Precache only the app shell: index.html, the JS/CSS it loads up front (entry + modulepreload
 // chunks), and the root-level app files (index.html, icons, manifest). Large public images (landing art) are runtime-cached. Page chunks, images and fonts under
 // /assets are cached at runtime by src/sw.ts the first time they are used, so installing the app
@@ -25,7 +41,9 @@ const shellOnly = (entries: Array<{ url: string; size: number; revision: string 
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   plugins: [
+    versionFilePlugin(),
     react(), 
     tailwindcss(),
     VitePWA({

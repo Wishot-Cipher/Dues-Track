@@ -21,6 +21,7 @@ import ThemeSwitcher from '@/components/ThemeSwitcher';
 import SchoolSearch from '@/components/landing/SchoolSearch';
 import PasteClassLink from '@/components/landing/PasteClassLink';
 import HowItWorks from '@/components/landing/HowItWorks';
+import TypedHeadline from '@/components/landing/TypedHeadline';
 import ReceiptPreview from '@/components/landing/ReceiptPreview';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
@@ -99,31 +100,20 @@ export default function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            {/* Inline size: the global h1 rule in index.css outranks Tailwind's text-* utilities. */}
-            <h1
-              className="font-extrabold tracking-[-0.035em]"
-              style={{ color: t.text, fontSize: 'clamp(2.1rem, 9.2vw, 4.25rem)', lineHeight: 1.05 }}
-            >
-              Find your class.
-              <br />
-              <span style={{ color: t.primary }}>Pay your dues.</span>
-            </h1>
-            <p className="mt-4 max-w-md text-base leading-7 sm:mt-5 sm:text-lg" style={{ color: t.textSec }}>
-              Search your school, open your class, and pay in under a minute.
-            </p>
+            <TypedHeadline t={t} />
 
-            <div className="mt-7 max-w-[560px] sm:mt-9">
+            <div className="mt-6 max-w-[560px] sm:mt-8">
               <SchoolSearch t={t} isLight={isLight} setupMode={setupMode} inputRef={searchInputRef} />
             </div>
 
             <div className="mt-7 space-y-1.5 text-sm leading-7" style={{ color: t.textSec }}>
               <div>
-                Have a class link? <PasteClassLink t={t} color={link} />
+                Have a group link? <PasteClassLink t={t} color={link} />
               </div>
               <div>
-                Class rep or finsec?{' '}
+                Class rep, admin or leader?{' '}
                 <button type="button" onClick={startSetup} className="font-bold underline-offset-2 hover:underline" style={{ color: link }}>
-                  Set up your class →
+                  Set up your group →
                 </button>
               </div>
             </div>
