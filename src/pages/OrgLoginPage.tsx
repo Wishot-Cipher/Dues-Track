@@ -904,7 +904,7 @@ export default function OrgLoginPage() {
               </motion.button>
             </motion.form>
 
-            {orgSlug && <InviteCodeInline orgSlug={orgSlug} color={color} tk={tk} />}
+            {orgSlug && <InviteCodeInline orgSlug={orgSlug} color={color} tk={tk} groupShortName={selectedGroup?.short_name} />}
 
             {/* Footer */}
             <motion.p
