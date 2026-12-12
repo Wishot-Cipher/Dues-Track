@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { DashboardTokens } from '@/hooks/useTheme';
 
-export default function PasteClassLink({ t, color }: { t: DashboardTokens; color: string }) {
+export default function PasteClassLink({ t, color, label = 'Paste it' }: { t: DashboardTokens; color: string; label?: string }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [slug, setSlug] = useState('');
@@ -17,7 +17,7 @@ export default function PasteClassLink({ t, color }: { t: DashboardTokens; color
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="font-bold underline-offset-2 hover:underline" style={{ color }}>
-        Paste it
+        {label}
       </button>
     );
   }

@@ -22,6 +22,7 @@ import SchoolSearch from '@/components/landing/SchoolSearch';
 import PasteClassLink from '@/components/landing/PasteClassLink';
 import HowItWorks from '@/components/landing/HowItWorks';
 import TypedHeadline from '@/components/landing/TypedHeadline';
+import StickyFindBar from '@/components/landing/StickyFindBar';
 import ProductPreview from '@/components/landing/ProductPreview';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
@@ -57,6 +58,7 @@ export default function LandingPage() {
 
   const [setupMode, setSetupMode] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchWrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { trackFunnel('landing_view', {}, true); }, []);
 
@@ -64,6 +66,11 @@ export default function LandingPage() {
     setSetupMode(true);
     trackFunnel('landing_intent_setup');
     window.setTimeout(() => searchInputRef.current?.focus(), 50);
+  };
+
+  const focusSearch = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => searchInputRef.current?.focus({ preventScroll: true }), 450);
   };
 
   return (
@@ -109,6 +116,7 @@ export default function LandingPage() {
       </nav>
 
       {/* Hero */}
+      <StickyFindBar watchRef={searchWrapRef} onClick={focusSearch} isLight={isLight} />
       <main className="relative z-10">
         <div className="mx-auto flex max-w-5xl flex-col gap-10 px-5 pb-12 pt-8 sm:px-8 sm:pt-14 lg:flex-row lg:items-center lg:gap-14 lg:pt-16">
           <motion.div
@@ -119,20 +127,16 @@ export default function LandingPage() {
           >
             <TypedHeadline t={t} />
 
-            <div className="mt-6 max-w-[560px] sm:mt-8">
+            <div ref={searchWrapRef} className="mt-6 max-w-[560px] sm:mt-8">
               <SchoolSearch t={t} isLight={isLight} setupMode={setupMode} inputRef={searchInputRef} />
             </div>
 
-            <div className="mt-7 space-y-1.5 text-sm leading-7" style={{ color: t.textSec }}>
-              <div>
-                Have a group link? <PasteClassLink t={t} color={link} />
-              </div>
-              <div>
-                Class rep, admin or leader?{' '}
-                <button type="button" onClick={startSetup} className="font-bold underline-offset-2 hover:underline" style={{ color: link }}>
-                  Set up your group →
-                </button>
-              </div>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold leading-7" style={{ color: t.textSec }}>
+              <PasteClassLink t={t} color={link} label="Paste a group link" />
+              <span aria-hidden style={{ color: t.textTer }}>·</span>
+              <button type="button" onClick={startSetup} className="font-bold underline-offset-2 hover:underline" style={{ color: link }}>
+                Set up a group →
+              </button>
             </div>
           </motion.div>
 
