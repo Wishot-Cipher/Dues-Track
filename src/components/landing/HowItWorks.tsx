@@ -1,58 +1,64 @@
 /**
- * HowItWorks — three short steps and one line of trust.
- * Deliberately plain: the home page has one job, and this just answers
- * "what happens after I search?".
+ * HowItWorks — three steps as a visual path: icon, connector, one short title.
+ * Deliberately almost wordless; the home page has one job (the search above).
  */
 
-import { Lock, Receipt, GraduationCap } from 'lucide-react';
+import { Search, LayoutGrid, BadgeCheck, Lock, Receipt, Flag } from 'lucide-react';
 import type { DashboardTokens } from '@/hooks/useTheme';
 
 const STEPS = [
-  { title: 'Search your organization', body: 'A school, church, club or association. Type its name or short code.' },
-  { title: 'Open your group', body: 'Pick your class, department, branch or unit.' },
-  { title: 'Pay and get a receipt', body: 'Your records are kept for you.' },
+  { icon: Search, title: 'Search' },
+  { icon: LayoutGrid, title: 'Open your group' },
+  { icon: BadgeCheck, title: 'Pay, get a receipt' },
 ];
 
 const TRUST = [
-  { icon: Lock, label: 'Secure payments with Paystack' },
-  { icon: Receipt, label: 'Receipts saved automatically' },
-  { icon: GraduationCap, label: 'Built for Nigerian organizations' },
+  { icon: Lock, label: 'Paystack secured' },
+  { icon: Receipt, label: 'Instant receipts' },
+  { icon: Flag, label: 'Built for Nigeria' },
 ];
 
 export default function HowItWorks({ t, isLight }: { t: DashboardTokens; isLight: boolean }) {
+  const accent = isLight ? '#9A3412' : t.primary;
   return (
-    <section id="how-it-works" className="mx-auto w-full max-w-5xl scroll-mt-6 px-5 pb-16 pt-6 sm:px-8">
-      <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl" style={{ color: t.text }}>How it works</h2>
-
-      <ol className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
-        {STEPS.map((s, i) => (
-          <li
-            key={s.title}
-            className="flex items-start gap-4 rounded-3xl p-5 sm:block sm:p-7"
-            style={{
-              background: t.card,
-              border: `1px solid ${t.cardBorder}`,
-              boxShadow: isLight ? '0 10px 30px -22px rgba(15,7,3,0.25)' : 'none',
-            }}
-          >
+    <section id="how-it-works" className="mx-auto w-full max-w-5xl scroll-mt-6 px-5 pb-14 pt-4 sm:px-8">
+      <ol className="relative mx-auto flex max-w-3xl items-start justify-between">
+        {/* connector line behind the icons */}
+        <span
+          aria-hidden
+          className="absolute left-[16.6%] right-[16.6%] top-7 h-px"
+          style={{ background: `repeating-linear-gradient(90deg, ${t.primary}66 0 6px, transparent 6px 12px)` }}
+        />
+        {STEPS.map(({ icon: Icon, title }, i) => (
+          <li key={title} className="relative z-10 flex w-1/3 flex-col items-center text-center">
             <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold sm:h-10 sm:w-10"
-              style={{ background: `${t.primary}1A`, color: isLight ? '#9A3412' : t.primary }}
+              className="flex h-14 w-14 items-center justify-center rounded-2xl"
+              style={{
+                background: isLight ? '#FFFFFF' : '#1A0E09',
+                border: `1.5px solid ${t.primary}55`,
+                color: accent,
+                boxShadow: isLight ? '0 10px 24px -14px rgba(217,83,10,0.5)' : '0 10px 24px -14px rgba(255,104,3,0.5)',
+              }}
             >
-              {i + 1}
+              <Icon className="h-6 w-6" aria-hidden />
             </span>
-            <div>
-              <p className="text-[17px] font-extrabold tracking-tight sm:mt-4 sm:text-xl" style={{ color: t.text }}>{s.title}</p>
-              <p className="mt-1 text-sm leading-6 sm:text-[15px]" style={{ color: t.textSec }}>{s.body}</p>
-            </div>
+            <span className="mt-3 text-[11px] font-extrabold uppercase tracking-[0.16em]" style={{ color: t.textTer }}>
+              Step {i + 1}
+            </span>
+            <span className="mt-1 px-1 text-sm font-extrabold leading-5 tracking-tight sm:text-base" style={{ color: t.text }}>
+              {title}
+            </span>
           </li>
         ))}
       </ol>
 
-      <ul className="mt-9 flex flex-col gap-3 text-sm font-semibold sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-9" style={{ color: t.textSec }}>
+      <ul
+        className="mx-auto mt-10 flex max-w-3xl flex-wrap items-center justify-center gap-x-7 gap-y-2.5 text-[13px] font-semibold"
+        style={{ color: t.textSec }}
+      >
         {TRUST.map(({ icon: Icon, label }) => (
-          <li key={label} className="flex items-center gap-2.5">
-            <Icon className="h-[18px] w-[18px]" style={{ color: t.mint }} aria-hidden />
+          <li key={label} className="flex items-center gap-2">
+            <Icon className="h-4 w-4" style={{ color: t.mint }} aria-hidden />
             {label}
           </li>
         ))}

@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle,
@@ -115,7 +115,9 @@ type Mode = 'choose' | 'signup';
 export default function GroupWelcomePage() {
   const { orgSlug, groupShortName } = useParams<{ orgSlug: string; groupShortName: string }>();
   const navigate = useNavigate();
-  const { user, organization: activeOrganization } = useMultiTenantAuth();
+  const [searchParams] = useSearchParams();
+  const wantsSignup = searchParams.get('signup') === '1';
+  const { user, loading: authLoading, organization: activeOrganization } = useMultiTenantAuth();
   const { theme } = useTheme();
   const tk = buildGroupWelcomeTokens(theme);
 
@@ -199,6 +201,17 @@ export default function GroupWelcomePage() {
     })();
     return () => { cancelled = true; };
   }, [orgSlug, groupShortName]);
+
+  // Signed-out visitors don't need a menu: a class tap goes straight to its
+  // sign-in page (which has "create account" and "invite code" under the form).
+  // `?signup=1` opens the sign-up form directly. Signed-in members still get
+  // this page, because "add this group to my account" lives here.
+  useEffect(() => {
+    if (loadState !== 'ok' || authLoading || !org || !group) return;
+    if (user) return;
+    if (wantsSignup) { if (allowSignup) setMode('signup'); return; }
+    navigate(`/${org.slug}/login?group=${encodeURIComponent(group.id)}`, { replace: true });
+  }, [loadState, authLoading, user, wantsSignup, allowSignup, org, group, navigate]);
 
   const canSubmit = useMemo(() => {
     return (
@@ -620,12 +633,16 @@ export default function GroupWelcomePage() {
               transition={{ duration: 0.28 }}
             >
               <button
-                onClick={() => { setMode('choose'); setError(null); }}
+                onClick={() => {
+                  setError(null);
+                  if (!user) navigate(`/${org.slug}/login?group=${encodeURIComponent(group.id)}`);
+                  else setMode('choose');
+                }}
                 className="inline-flex items-center gap-1.5 text-xs font-medium mb-4"
                 style={{ color: tk.textSec }}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Other options
+                {user ? 'Other options' : 'Back to sign in'}
               </button>
 
               <motion.div

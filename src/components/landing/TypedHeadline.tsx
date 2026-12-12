@@ -82,7 +82,19 @@ export default function TypedHeadline({ t }: { t: DashboardTokens }) {
       >
         <span aria-hidden className="block">Find your</span>
         <span aria-hidden className="block whitespace-nowrap" style={{ color: t.primary, minHeight: '1.05em' }}>
-          {shown}
+          <span
+            style={{
+              backgroundImage: 'linear-gradient(95deg, #FF5A00 0%, #FF8A1F 55%, #FFB23E 100%)',
+              WebkitBackgroundClip: 'text',
+              backgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              color: 'transparent',
+              paddingRight: '0.04em',
+              filter: 'drop-shadow(0 6px 22px rgba(255,104,3,0.30))',
+            }}
+          >
+            {shown}
+          </span>
           <span className="pvx-caret" style={{ background: t.primary }} />
         </span>
       </h1>

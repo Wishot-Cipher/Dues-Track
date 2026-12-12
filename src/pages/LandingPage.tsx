@@ -7,7 +7,7 @@
  *
  *  - Hero: headline, school search, quick-pick chips.
  *  - Quiet links: paste a class link, set up a class (class reps and finsecs).
- *  - Below: "How it works" (3 steps) and one line of trust.
+ *  - Below: three student benefits, "How it works", a closing "Find my class" button (3 steps) and one line of trust.
  *
  * Search, results and the duplicate check live in components/landing/SchoolSearch.
  * Theme-aware through useTheme()/getDashboardTokens().
@@ -22,7 +22,7 @@ import SchoolSearch from '@/components/landing/SchoolSearch';
 import PasteClassLink from '@/components/landing/PasteClassLink';
 import HowItWorks from '@/components/landing/HowItWorks';
 import TypedHeadline from '@/components/landing/TypedHeadline';
-import ReceiptPreview from '@/components/landing/ReceiptPreview';
+import ProductPreview from '@/components/landing/ProductPreview';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
 import { trackFunnel } from '@/services/funnelTelemetry';
@@ -68,10 +68,15 @@ export default function LandingPage() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden" style={{ minHeight: '100dvh', background: t.bg }}>
-      {/* Soft ambient glows (static, no blur filters) */}
+      <style>{`
+        @keyframes pvx-drift{0%,100%{transform:translate(0,0)}50%{transform:translate(-40px,30px)}}
+        .pvx-drift{animation:pvx-drift 18s ease-in-out infinite}
+        @media (prefers-reduced-motion: reduce){.pvx-drift{animation:none}}
+      `}</style>
+      {/* Soft ambient glows (drift slowly; no blur filters) */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="absolute -right-40 -top-56 h-[640px] w-[640px] rounded-full"
+          className="pvx-drift absolute -right-40 -top-56 h-[640px] w-[640px] rounded-full"
           style={{ background: `radial-gradient(circle at 40% 40%, ${t.primary} 0%, transparent 68%)`, opacity: isLight ? 0.16 : 0.2 }}
         />
         <div
@@ -79,6 +84,18 @@ export default function LandingPage() {
           style={{ background: `radial-gradient(circle, ${t.primary} 0%, transparent 70%)`, opacity: isLight ? 0.07 : 0.08 }}
         />
       </div>
+
+      {/* Fine dot grid, faded toward the edges: texture without words */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[760px]"
+        style={{
+          backgroundImage: `radial-gradient(${isLight ? 'rgba(154,52,18,0.16)' : 'rgba(255,255,255,0.09)'} 1px, transparent 1.2px)`,
+          backgroundSize: '22px 22px',
+          WebkitMaskImage: 'radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 75%)',
+          maskImage: 'radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 75%)',
+        }}
+      />
 
       {/* Nav */}
       <nav className="relative z-20 mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8 sm:pt-7">
@@ -106,22 +123,26 @@ export default function LandingPage() {
               <SchoolSearch t={t} isLight={isLight} setupMode={setupMode} inputRef={searchInputRef} />
             </div>
 
-            <div className="mt-7 space-y-1.5 text-sm leading-7" style={{ color: t.textSec }}>
-              <div>
-                Have a group link? <PasteClassLink t={t} color={link} />
-              </div>
-              <div>
-                Class rep, admin or leader?{' '}
-                <button type="button" onClick={startSetup} className="font-bold underline-offset-2 hover:underline" style={{ color: link }}>
-                  Set up your group →
-                </button>
-              </div>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold leading-7" style={{ color: t.textSec }}>
+              <PasteClassLink t={t} color={link} label="Paste a group link" />
+              <span aria-hidden style={{ color: t.textTer }}>·</span>
+              <button type="button" onClick={startSetup} className="font-bold underline-offset-2 hover:underline" style={{ color: link }}>
+                Set up a group →
+              </button>
             </div>
           </motion.div>
 
           <div className="hidden w-[340px] shrink-0 lg:block">
-            <ReceiptPreview t={t} isLight={isLight} />
+            <ProductPreview t={t} isLight={isLight} />
           </div>
+        </div>
+
+        {/* Phones: the product, cropped like a peek, so the page isn't just words */}
+        <div
+          className="relative mx-auto -mt-2 mb-8 h-[230px] max-w-[320px] overflow-hidden px-5 pt-5 lg:hidden"
+          style={{ WebkitMaskImage: 'linear-gradient(#000 55%, transparent)', maskImage: 'linear-gradient(#000 55%, transparent)' }}
+        >
+          <ProductPreview t={t} isLight={isLight} />
         </div>
 
         <HowItWorks t={t} isLight={isLight} />

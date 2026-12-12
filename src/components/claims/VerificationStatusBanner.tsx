@@ -55,18 +55,15 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { dismissExecPrompt, isExecPromptDismissed } from '@/services/execPromptService';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
   Hourglass,
-  PartyPopper,
-  Vote as VoteIcon,
   X as XIcon,
   XCircle,
   Clock,
-  ShieldCheck,
-  AlertTriangle,
 } from 'lucide-react';
 import { supabase } from '@/config/supabase';
 import { useMultiTenantAuth } from '@/hooks/useMultiTenantAuth';
@@ -164,21 +161,54 @@ function persistDismiss(orgId: string, memberId: string, version: number) {
   } catch { /* ignore */ }
 }
 
-function orgTypeIs(orgType: string, keywords: string[]): boolean {
-  const lower = orgType.toLowerCase();
-  return keywords.some(k => lower.includes(k));
-}
-
-function resolveOrgLabel(orgName: string, orgType: string): string {
-  if (orgTypeIs(orgType, ['class', 'set', 'level'])) return `this class`;
-  if (orgTypeIs(orgType, ['department', 'dept']))     return `the ${orgName} department`;
-  if (orgTypeIs(orgType, ['faculty', 'college', 'university', 'school'])) return `${orgName}`;
-  return orgName;
-}
-
 // ─────────────────────────────────────────────────────────────────
 // Sub-components
 // ─────────────────────────────────────────────────────────────────
+
+function ExecQuestion({
+  tk, founder, onYes, onNo,
+}: {
+  tk: BannerTokens;
+  founder: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      className="rounded-2xl px-4 py-3"
+      style={{ background: tk.card, border: `1px solid ${tk.cardBorder}` }}
+      aria-label="Claim a role"
+    >
+      <p className="text-sm font-semibold" style={{ color: tk.text }}>
+        {founder ? 'You set this up. Are you an executive?' : 'Are you an executive?'}
+      </p>
+      <p className="text-xs mt-0.5" style={{ color: tk.textSec }}>
+        Class rep, treasurer, president or any other leader: claim your role to publish dues and manage payments.
+      </p>
+      <div className="flex items-center gap-2 mt-3">
+        <button
+          type="button"
+          onClick={onYes}
+          className="px-3.5 py-2 rounded-xl text-xs font-bold text-white"
+          style={{ background: tk.primary }}
+        >
+          Yes, claim my role
+        </button>
+        <button
+          type="button"
+          onClick={onNo}
+          className="px-3.5 py-2 rounded-xl text-xs font-semibold"
+          style={{ color: tk.textSec, border: `1px solid ${tk.cardBorder}` }}
+        >
+          No, don't ask again
+        </button>
+      </div>
+    </motion.section>
+  );
+}
 
 function BannerShell({
   accent,
@@ -429,6 +459,17 @@ export default function VerificationStatusBanner() {
     setDismissed(isDismissed(orgId, memberId, bannerVersion));
   }, [memberId, orgId, bannerVersion]);
 
+  // ── "Are you an exec?" answer (server-backed, survives reinstall) ──
+  // null = not known yet. We show nothing until it is known, so the prompt
+  // never flashes for someone who already said "No".
+  const [execDeclined, setExecDeclined] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!memberId || !orgId) return;
+    let cancelled = false;
+    isExecPromptDismissed(orgId, memberId).then(v => { if (!cancelled) setExecDeclined(v); });
+    return () => { cancelled = true; };
+  }, [memberId, orgId]);
+
   // ── Vote progress tracking ─────────────────────────────────────
   const progressKey = pendingClaim && memberId
     ? `pvx_claim_progress_${pendingClaim.id}_${memberId}`
@@ -491,11 +532,6 @@ export default function VerificationStatusBanner() {
     )
   );
 
-  const orgLabel = resolveOrgLabel(
-    organization?.name ?? '',
-    organization?.organization_type ?? '',
-  );
-
   const goToClaim = () => navigate(`/${orgSlug}/claim`);
 
   const handleDismiss = () => {
@@ -507,85 +543,26 @@ export default function VerificationStatusBanner() {
   // ── Gate renders ───────────────────────────────────────────────
   if (variant === 'hidden') return null;
 
-  // Both org_creator_unclaimed and not_admin are dismissable.
-  // org_creator_unclaimed re-appears on next handover (bannerVersion bump).
-  if (dismissed) return null;
-
-  // ══════════════════════════════════════════════════════════════
-  // VARIANT: org_creator_unclaimed
-  // Founder has org_setup role. Email may or may not be verified.
-  // Dismissable — founder may not be the exec and should be able
-  // to opt out. Will re-appear after the next handover event.
-  // ══════════════════════════════════════════════════════════════
-  if (variant === 'org_creator_unclaimed') {
+  // Generic "are you an exec?" prompt (founder-unclaimed + everyone else):
+  // one compact question, answered once, remembered on the server.
+  if (variant === 'org_creator_unclaimed' || variant === 'not_admin') {
+    if (execDeclined !== false) return null;
     return (
-      <AnimatePresence>
-        <BannerShell
-          accent={tk.amber}
-          icon={<AlertTriangle className="w-4 h-4" />}
-          eyebrow="Action required — claim your role"
-          onDismiss={handleDismiss}
-          tk={tk}
-        >
-          <p className="text-sm font-bold mb-1.5" style={{ color: tk.text }}>
-            Your organization is set up — now claim your actual role
-          </p>
-          <p className="text-xs leading-6 mb-4" style={{ color: tk.textSec }}>
-            You created {orgLabel} and verified your email — that's step one.
-            Now claim your real position (Class Rep, President, Treasurer, etc.)
-            so your members can confirm you. Until you do, you{' '}
-            <span className="font-semibold" style={{ color: tk.amber }}>
-              cannot publish dues or manage payments.
-            </span>
-            {' '}Not the exec? Dismiss this and share the join link with whoever is.
-          </p>
-
-          {/* Step indicators */}
-          <div className="flex items-center gap-2 mb-4">
-            {[
-              { label: 'Org created', done: true },
-              // Fix: null-safe access — adminRow.verification_layer is possibly
-              // undefined at runtime despite the type saying number (TS18048).
-              { label: 'Email verified', done: (adminRow?.verification_layer ?? 0) >= 2 },
-              { label: 'Role claimed', done: false },
-              { label: 'Peers confirm', done: false },
-            ].map((step, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5">
-                  <div
-                    className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
-                    style={{
-                      background: step.done ? `${tk.mint}20` : `${tk.amber}15`,
-                      border: `1.5px solid ${step.done ? tk.mint : tk.amber}40`,
-                    }}
-                  >
-                    {step.done
-                      ? <ShieldCheck className="w-3 h-3" style={{ color: tk.mint }} />
-                      : <span className="text-[9px] font-bold" style={{ color: tk.amber }}>{i + 1}</span>
-                    }
-                  </div>
-                  <span
-                    className="text-[10px] font-semibold hidden sm:block"
-                    style={{ color: step.done ? tk.mint : tk.textTer }}
-                  >
-                    {step.label}
-                  </span>
-                </div>
-                {i < 3 && (
-                  <div
-                    className="w-4 h-px hidden sm:block"
-                    style={{ background: tk.cardBorder }}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-
-          <CtaButton label="Claim my role now" accent={tk.amber} onClick={goToClaim} />
-        </BannerShell>
-      </AnimatePresence>
+      <ExecQuestion
+        tk={tk}
+        founder={isOrgCreator || variant === 'org_creator_unclaimed'}
+        onYes={goToClaim}
+        onNo={() => {
+          if (!memberId || !orgId) return;
+          setExecDeclined(true);
+          void dismissExecPrompt(orgId, memberId);
+        }}
+      />
     );
   }
+
+  // Own-state banners (rejected / expired) stay dismissable per version.
+  if (dismissed) return null;
 
   // ══════════════════════════════════════════════════════════════
   // VARIANT: in_progress
@@ -705,7 +682,7 @@ export default function VerificationStatusBanner() {
     // Convert slug to title-case label: 'class-rep' → 'Class Rep'
     const positionLabel = rejection.target_signature
       .replace(/-/g, ' ')
-      .replace(/\w/g, (c: string) => c.toUpperCase());
+      .replace(/\b\w/g, (c: string) => c.toUpperCase());
 
     return (
       <AnimatePresence>
@@ -807,58 +784,5 @@ export default function VerificationStatusBanner() {
     );
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // VARIANT: not_admin
-  // ══════════════════════════════════════════════════════════════
-  // VARIANT: not_admin
-  // Regular member or exec who hasn't claimed yet.
-  // Dismissable. Re-appears when bannerVersion bumps (handover).
-  // ══════════════════════════════════════════════════════════════
-  return (
-    <AnimatePresence>
-      <BannerShell
-        accent={tk.primary}
-        icon={
-          isOrgCreator
-            ? <PartyPopper className="w-4 h-4" />
-            : <VoteIcon className="w-4 h-4" />
-        }
-        eyebrow={
-          isOrgCreator
-            ? 'You created this organization'
-            : 'Are you an exec here?'
-        }
-        onDismiss={handleDismiss}
-        tk={tk}
-      >
-        {isOrgCreator ? (
-          <>
-            <p className="text-sm font-bold mb-1.5" style={{ color: tk.text }}>
-              {orgLabel} is live — want to manage it?
-            </p>
-            <p className="text-xs leading-6 mb-4" style={{ color: tk.textSec }}>
-              If you're the class rep, president, or treasurer, claim your role
-              and your members will confirm you. Once verified, you can publish
-              dues, manage members, and run payouts. Not the exec? Dismiss this
-              and share the join link with whoever is.
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="text-sm font-bold mb-1.5" style={{ color: tk.text }}>
-              Class rep, treasurer, or another exec?
-            </p>
-            <p className="text-xs leading-6 mb-4" style={{ color: tk.textSec }}>
-              Claim your role and your fellow members will confirm you. Once
-              verified, you can publish dues, manage members, and run payouts.
-              Just here to pay your dues? Dismiss this — you can always come
-              back later.
-            </p>
-          </>
-        )}
-
-        <CtaButton label="Claim a role" accent={tk.primary} onClick={goToClaim} />
-      </BannerShell>
-    </AnimatePresence>
-  );
+  return null;
 }
