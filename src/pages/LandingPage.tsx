@@ -22,7 +22,7 @@ import SchoolSearch from '@/components/landing/SchoolSearch';
 import PasteClassLink from '@/components/landing/PasteClassLink';
 import HowItWorks from '@/components/landing/HowItWorks';
 import TypedHeadline from '@/components/landing/TypedHeadline';
-import ReceiptPreview from '@/components/landing/ReceiptPreview';
+import ProductPreview from '@/components/landing/ProductPreview';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
 import { trackFunnel } from '@/services/funnelTelemetry';
@@ -68,10 +68,15 @@ export default function LandingPage() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden" style={{ minHeight: '100dvh', background: t.bg }}>
-      {/* Soft ambient glows (static, no blur filters) */}
+      <style>{`
+        @keyframes pvx-drift{0%,100%{transform:translate(0,0)}50%{transform:translate(-40px,30px)}}
+        .pvx-drift{animation:pvx-drift 18s ease-in-out infinite}
+        @media (prefers-reduced-motion: reduce){.pvx-drift{animation:none}}
+      `}</style>
+      {/* Soft ambient glows (drift slowly; no blur filters) */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="absolute -right-40 -top-56 h-[640px] w-[640px] rounded-full"
+          className="pvx-drift absolute -right-40 -top-56 h-[640px] w-[640px] rounded-full"
           style={{ background: `radial-gradient(circle at 40% 40%, ${t.primary} 0%, transparent 68%)`, opacity: isLight ? 0.16 : 0.2 }}
         />
         <div
@@ -132,8 +137,16 @@ export default function LandingPage() {
           </motion.div>
 
           <div className="hidden w-[340px] shrink-0 lg:block">
-            <ReceiptPreview t={t} isLight={isLight} />
+            <ProductPreview t={t} isLight={isLight} />
           </div>
+        </div>
+
+        {/* Phones: the product, cropped like a peek, so the page isn't just words */}
+        <div
+          className="relative mx-auto -mt-2 mb-8 h-[230px] max-w-[320px] overflow-hidden px-5 pt-5 lg:hidden"
+          style={{ WebkitMaskImage: 'linear-gradient(#000 55%, transparent)', maskImage: 'linear-gradient(#000 55%, transparent)' }}
+        >
+          <ProductPreview t={t} isLight={isLight} />
         </div>
 
         <HowItWorks t={t} isLight={isLight} />
