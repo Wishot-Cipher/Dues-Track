@@ -7,11 +7,11 @@
  * creates a school that already exists.
  */
 
-import { useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Search, Building2, Church, GraduationCap, Users, Globe, ChevronRight, Plus, ArrowRight,
+  Search, Building2, Church, GraduationCap, Users, Globe, ChevronRight, Plus, ArrowRight, X,
 } from 'lucide-react';
 import { organizationService } from '@/services/organizationService';
 import type { SearchResult } from '@/types/multiTenant';
@@ -21,6 +21,9 @@ import { trackFunnel } from '@/services/funnelTelemetry';
 
 /* Quick-pick schools so most visitors never have to type */
 const QUICK_SCHOOLS = ['UNN', 'UNILAG', 'UI', 'OAU', 'ABU'];
+
+/* Placeholder rotates through real examples so people see what to type */
+const HINTS = ['Search your school', 'Try "UNN"', 'Try "Mechanical Engineering"', 'Try your church or club'];
 
 const ORG_TYPE_ICONS: Record<string, React.ReactNode> = {
   university: <GraduationCap className="w-5 h-5" />,
@@ -118,22 +121,77 @@ export default function SchoolSearch({
   const [tooShort, setTooShort] = useState(false);
   const [showDupe, setShowDupe] = useState(false);
 
-  const runSearch = async (value: string) => {
-    setQuery(value);
-    setTooShort(false);
-    if (value.length < 2) { setResults([]); setHasSearched(false); return; }
+  const [hintIndex, setHintIndex] = useState(0);
+  const [stuck, setStuck] = useState(false);
+  const [barHeight, setBarHeight] = useState(0);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<number | undefined>(undefined);
+  const requestRef = useRef(0);
+
+  // Rotate the placeholder while the box is empty and idle.
+  useEffect(() => {
+    if (query || focused) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => setHintIndex((i) => (i + 1) % HINTS.length), 2800);
+    return () => window.clearInterval(id);
+  }, [query, focused]);
+
+  // One search bar: when it scrolls off the top it pins there (position: fixed
+  // with a same-size placeholder), so the page slides under it. Same input,
+  // same results, nothing duplicated.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting && entry.boundingClientRect.top < 0) {
+          if (barRef.current) setBarHeight(barRef.current.offsetHeight);
+          setStuck(true);
+        } else {
+          setStuck(false);
+        }
+      },
+      { threshold: 0, rootMargin: '-8px 0px 0px 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  const fetchResults = async (value: string) => {
+    const id = ++requestRef.current;
     setSearching(true);
     setHasSearched(true);
     try {
       const found = await organizationService.searchUnified(value, { countryCode: 'NG' });
+      if (id !== requestRef.current) return; // a newer keystroke already took over
       setResults(found);
       trackFunnel(found.length ? 'landing_search_run' : 'landing_search_none', { results: found.length, length: value.length });
     } catch {
-      setResults([]);
+      if (id === requestRef.current) setResults([]);
     } finally {
-      setSearching(false);
+      if (id === requestRef.current) setSearching(false);
     }
   };
+
+  /** Searches as you type: waits 220 ms after the last key, ignores stale replies. */
+  const runSearch = (value: string, immediate = false) => {
+    setQuery(value);
+    setTooShort(false);
+    window.clearTimeout(timerRef.current);
+    if (value.trim().length < 2) {
+      requestRef.current++;
+      setResults([]); setHasSearched(false); setSearching(false);
+      return;
+    }
+    setSearching(true);
+    if (immediate) { void fetchResults(value.trim()); return; }
+    timerRef.current = window.setTimeout(() => { void fetchResults(value.trim()); }, 220);
+  };
+
+  const clearSearch = () => { runSearch(''); inputRef.current?.focus(); };
 
   const openResult = (r: SearchResult) => {
     trackFunnel('landing_result_click', { kind: r.kind });
@@ -155,69 +213,179 @@ export default function SchoolSearch({
     startSetup('setup_search');
   };
 
-  const surface = isLight
-    ? {
-      background: '#FFFFFF',
-      border: `1.5px solid ${focused ? t.primary : 'rgba(255,104,3,0.45)'}`,
-      boxShadow: focused ? '0 0 0 4px rgba(255,104,3,0.16), 0 18px 44px -16px rgba(255,104,3,0.45)' : '0 0 0 3px rgba(255,104,3,0.10), 0 18px 40px -18px rgba(217,83,10,0.45)',
-    }
-    : {
-      background: 'rgba(26,14,9,0.88)',
-      border: `1px solid ${focused ? t.primary + '70' : t.cardBorder}`,
-      boxShadow: focused ? '0 0 0 4px rgba(255,104,3,0.20), 0 18px 44px -16px rgba(255,104,3,0.5)' : '0 0 0 3px rgba(255,104,3,0.10), 0 14px 34px -18px rgba(0,0,0,0.65)',
-    };
+  const ring = {
+    backgroundImage: 'linear-gradient(110deg, #FF6803, #FFB23E, #FF6803, #FFB23E)',
+    backgroundSize: '300% 100%',
+    boxShadow: stuck
+      ? (isLight ? '0 18px 40px -14px rgba(217,83,10,0.55)' : '0 18px 40px -14px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,104,3,0.25)')
+      : focused
+        ? '0 0 0 5px rgba(255,104,3,0.16), 0 22px 48px -16px rgba(255,104,3,0.5)'
+        : '0 0 0 4px rgba(255,104,3,0.08), 0 20px 44px -20px rgba(217,83,10,0.5)',
+  } as const;
+  const inner = { background: isLight ? '#FFFFFF' : '#170C07' };
 
   const dropdown = isLight
-    ? { background: 'rgba(255,255,255,0.98)', border: '1px solid rgba(15,7,3,0.09)', boxShadow: '0 16px 48px rgba(15,7,3,0.14)' }
-    : { background: 'rgba(18,8,4,0.97)', border: `1px solid ${t.cardBorder}`, boxShadow: '0 16px 48px rgba(0,0,0,0.5)' };
+    ? { background: '#FFFFFF', border: '1px solid rgba(15,7,3,0.09)', boxShadow: '0 16px 48px rgba(15,7,3,0.14)' }
+    : { background: '#120804', border: `1px solid ${t.cardBorder}`, boxShadow: '0 16px 48px rgba(0,0,0,0.5)' };
 
   return (
     <div className="relative w-full">
-      <style>{`.pvx-search-input::placeholder{color:${t.textTer};opacity:1}`}</style>
+      <style>{`
+        .pvx-search-input::placeholder{color:${t.textTer};opacity:1}
+        @keyframes pvx-ring{0%{background-position:0% 0}100%{background-position:300% 0}}
+        .pvx-ring{animation:pvx-ring 9s linear infinite}
+        @media (prefers-reduced-motion: reduce){.pvx-ring{animation:none}}
+      `}</style>
 
-      <form
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (query.trim().length < 2) { setTooShort(true); inputRef.current?.focus(); return; }
-          runSearch(query.trim());
-          // Put the keyboard away so the results are visible on phones.
-          inputRef.current?.blur();
-        }}
-        className="flex items-center gap-1 rounded-[22px] p-2 pl-4 transition-shadow"
-        style={surface}
-      >
-        <Search className="w-5 h-5 shrink-0" style={{ color: focused ? t.primary : t.textTer }} aria-hidden />
-        <label htmlFor="pvx-school-search" className="sr-only">Search your school or organization</label>
-        <input
-          id="pvx-school-search"
-          ref={inputRef}
-          type="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          placeholder="Your school or org"
-          value={query}
-          onChange={(e) => runSearch(e.target.value)}
-          onFocus={() => { setFocused(true); trackFunnel('landing_search_focus', {}, true); }}
-          onBlur={() => setFocused(false)}
-          className="pvx-search-input min-w-0 flex-1 bg-transparent px-2 py-4 text-base font-medium outline-none sm:text-lg"
-          style={{ color: t.text, caretColor: t.primary }}
-        />
-        <button
-          type="submit"
-          disabled={searching}
-          className="h-[52px] shrink-0 rounded-2xl px-5 text-[15px] font-extrabold text-white disabled:opacity-70 sm:px-8 sm:text-base"
-          style={{ background: '#C84A06' }}
+      <div ref={sentinelRef} aria-hidden className="pointer-events-none absolute -top-2 left-0 h-px w-px" />
+
+      {/* Placeholder keeps the page from jumping when the bar pins */}
+      <div style={{ height: stuck ? barHeight : undefined }}>
+        <div
+          ref={barRef}
+          className={stuck ? 'fixed inset-x-4 top-3 z-40 mx-auto max-w-[560px]' : 'relative'}
+          style={stuck ? { top: 'max(12px, env(safe-area-inset-top))' } : undefined}
         >
-          {searching ? 'Searching…' : 'Search'}
-        </button>
-      </form>
+          <div className="pvx-ring rounded-[24px] p-[1.5px] transition-shadow" style={ring}>
+            <form
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (query.trim().length < 2) { setTooShort(true); inputRef.current?.focus(); return; }
+                runSearch(query.trim(), true);
+                // Put the keyboard away so the results are visible on phones.
+                inputRef.current?.blur();
+              }}
+              className="flex items-center gap-1 rounded-[22.5px] p-2 pl-4"
+              style={inner}
+            >
+              <Search className="h-5 w-5 shrink-0" style={{ color: focused ? t.primary : t.textTer }} aria-hidden />
+              <label htmlFor="pvx-school-search" className="sr-only">Search your school or organization</label>
+              <input
+                id="pvx-school-search"
+                ref={inputRef}
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                placeholder={HINTS[hintIndex]}
+                value={query}
+                onChange={(e) => runSearch(e.target.value)}
+                onFocus={() => { setFocused(true); trackFunnel('landing_search_focus', {}, true); }}
+                onBlur={() => setFocused(false)}
+                className="pvx-search-input min-w-0 flex-1 bg-transparent px-2 py-3.5 text-base font-medium outline-none sm:py-4 sm:text-lg [&::-webkit-search-cancel-button]:hidden"
+                style={{ color: t.text, caretColor: t.primary }}
+              />
+              {query && !searching && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="Clear search"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: isLight ? 'rgba(15,7,3,0.06)' : 'rgba(255,255,255,0.08)', color: t.textSec }}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="submit"
+                className="relative flex h-[52px] shrink-0 items-center justify-center overflow-hidden rounded-2xl px-5 text-[15px] font-extrabold text-white active:scale-[0.97] sm:px-8 sm:text-base"
+                style={{ background: 'linear-gradient(135deg, #E8590C, #C2410C)', transition: 'transform 120ms' }}
+              >
+                {searching ? (
+                  <motion.span
+                    className="h-5 w-5 rounded-full border-2"
+                    style={{ borderColor: 'rgba(255,255,255,0.35)', borderTopColor: '#fff' }}
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 0.7, repeat: Infinity, ease: 'linear' }}
+                    aria-label="Searching"
+                  />
+                ) : 'Search'}
+              </button>
+            </form>
+          </div>
 
-      {tooShort && (
-        <p role="status" className="mt-2 text-xs font-semibold" style={{ color: t.primary }}>
-          Type at least 2 letters of its name, then tap Search.
-        </p>
-      )}
+          {tooShort && (
+            <p role="status" className="mt-2 px-2 text-xs font-semibold" style={{ color: t.primary }}>
+              Type at least 2 letters of its name.
+            </p>
+          )}
+
+          <AnimatePresence>
+            {hasSearched && (
+              <motion.div
+                className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl"
+                style={{ ...dropdown, transformOrigin: 'top' }}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {searching ? (
+                  <div className="flex items-center gap-3 px-5 py-6" style={{ color: t.textTer }}>
+                    <motion.div
+                      className="h-4 w-4 shrink-0 rounded-full border-2"
+                      style={{ borderColor: `${t.primary}30`, borderTopColor: t.primary }}
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
+                    />
+                    Searching…
+                  </div>
+                ) : results.length > 0 ? (
+                  <>
+                    <div
+                      className="flex items-center justify-between px-5 py-2.5"
+                      style={{ borderBottom: `1px solid ${t.cardBorder}` }}
+                    >
+                      <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: t.textTer }}>
+                        {results.length} result{results.length !== 1 ? 's' : ''}
+                      </span>
+                      {results.some((r) => r.kind === 'organization') && (
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                          style={{ background: `${t.mint}14`, color: t.mint }}
+                        >
+                          Already on Payvexo
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      {results.map((r, i) => (
+                        <ResultRow key={`${r.kind}-${r.id}`} result={r} index={i} onClick={() => openResult(r)} t={t} />
+                      ))}
+                    </div>
+                    {setupMode && (
+                      <button
+                        type="button"
+                        onClick={requestSetup}
+                        className="flex w-full items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold"
+                        style={{ borderTop: `1px solid ${t.cardBorder}`, color: t.primary }}
+                      >
+                        Not listed? Start setup <ArrowRight className="h-4 w-4" />
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="space-y-3 px-5 py-6 text-center">
+                    <p className="text-sm font-semibold" style={{ color: t.text }}>No results for "{query}"</p>
+                    <p className="text-xs leading-5" style={{ color: t.textSec }}>
+                      Check the spelling, or try a shorter name, like "UNN" instead of the full name.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => { trackFunnel('landing_create_click', { source: 'no_results' }); navigate(`/bring-school?name=${encodeURIComponent(query)}`); }}
+                      className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                      style={{ color: t.primary, background: `${t.primary}15`, border: `1px solid ${t.primary}30` }}
+                    >
+                      <Plus className="h-4 w-4" />
+                      I can't find mine, add it
+                    </button>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
 
       {!hasSearched && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -225,7 +393,7 @@ export default function SchoolSearch({
             <button
               key={name}
               type="button"
-              onClick={() => { trackFunnel('landing_chip_click'); runSearch(name); inputRef.current?.focus(); }}
+              onClick={() => { trackFunnel('landing_chip_click'); runSearch(name, true); inputRef.current?.focus(); }}
               className="h-11 rounded-full px-[18px] text-sm font-bold"
               style={{
                 background: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.06)',
@@ -245,80 +413,6 @@ export default function SchoolSearch({
         </p>
       )}
 
-      <AnimatePresence>
-        {hasSearched && (
-          <motion.div
-            className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl"
-            style={{ ...dropdown, transformOrigin: 'top' }}
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {searching ? (
-              <div className="flex items-center gap-3 px-5 py-6" style={{ color: t.textTer }}>
-                <motion.div
-                  className="h-4 w-4 shrink-0 rounded-full border-2"
-                  style={{ borderColor: `${t.primary}30`, borderTopColor: t.primary }}
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
-                />
-                Searching…
-              </div>
-            ) : results.length > 0 ? (
-              <>
-                <div
-                  className="flex items-center justify-between px-5 py-2.5"
-                  style={{ borderBottom: `1px solid ${t.cardBorder}` }}
-                >
-                  <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: t.textTer }}>
-                    {results.length} result{results.length !== 1 ? 's' : ''}
-                  </span>
-                  {results.some((r) => r.kind === 'organization') && (
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                      style={{ background: `${t.mint}14`, color: t.mint }}
-                    >
-                      Already on Payvexo
-                    </span>
-                  )}
-                </div>
-                <div>
-                  {results.map((r, i) => (
-                    <ResultRow key={`${r.kind}-${r.id}`} result={r} index={i} onClick={() => openResult(r)} t={t} />
-                  ))}
-                </div>
-                {setupMode && (
-                  <button
-                    type="button"
-                    onClick={requestSetup}
-                    className="flex w-full items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold"
-                    style={{ borderTop: `1px solid ${t.cardBorder}`, color: t.primary }}
-                  >
-                    Not listed? Start setup <ArrowRight className="h-4 w-4" />
-                  </button>
-                )}
-              </>
-            ) : (
-              <div className="space-y-3 px-5 py-6 text-center">
-                <p className="text-sm font-semibold" style={{ color: t.text }}>No results for "{query}"</p>
-                <p className="text-xs leading-5" style={{ color: t.textSec }}>
-                  Check the spelling, or try a shorter name, like "UNN" instead of the full name.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => { trackFunnel('landing_create_click', { source: 'no_results' }); navigate(`/bring-school?name=${encodeURIComponent(query)}`); }}
-                  className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
-                  style={{ color: t.primary, background: `${t.primary}15`, border: `1px solid ${t.primary}30` }}
-                >
-                  <Plus className="h-4 w-4" />
-                  I can't find mine, add it
-                </button>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <AnimatePresence>
         {showDupe && (
