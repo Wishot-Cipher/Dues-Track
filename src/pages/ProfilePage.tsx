@@ -896,7 +896,7 @@ export default function ProfilePage() {
                 </div>
                 {[
                   { icon: KeyRound, label: 'Change Password', path: '/change-password', color: t.primary },
-      { icon: Shield, label: 'Claim a role (class rep, treasurer)', path: '/claim', color: t.blue },
+      { icon: Shield, label: 'Claim an executive role', path: '/claim', color: t.blue },
                   { icon: History, label: 'Payment History', path: '/dashboard', color: t.mint },
                 ].map((action, i) => (
                   <motion.button

@@ -183,10 +183,10 @@ function ExecQuestion({
       aria-label="Claim a role"
     >
       <p className="text-sm font-semibold" style={{ color: tk.text }}>
-        {founder ? 'You set this up. Are you the class rep or treasurer?' : 'Are you the class rep or treasurer?'}
+        {founder ? 'You set this up. Are you an executive?' : 'Are you an executive?'}
       </p>
       <p className="text-xs mt-0.5" style={{ color: tk.textSec }}>
-        Execs claim their role to publish dues and manage payments.
+        Class rep, treasurer, president or any other leader: claim your role to publish dues and manage payments.
       </p>
       <div className="flex items-center gap-2 mt-3">
         <button

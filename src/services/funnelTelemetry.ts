@@ -5,7 +5,7 @@
 import { supabase } from '@/config/supabase';
 
 export type FunnelEvent =
-  | 'landing_view' | 'landing_intent_member' | 'landing_intent_setup'
+  | 'landing_view' | 'landing_intent_member' | 'landing_intent_setup' | 'landing_cta_find_class'
   | 'landing_search_focus' | 'landing_search_run' | 'landing_search_none'
   | 'landing_chip_click' | 'landing_result_click' | 'landing_create_click'
   | 'landing_dupe_shown' | 'landing_dupe_joined'

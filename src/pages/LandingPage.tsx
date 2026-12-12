@@ -7,7 +7,7 @@
  *
  *  - Hero: headline, school search, quick-pick chips.
  *  - Quiet links: paste a class link, set up a class (class reps and finsecs).
- *  - Below: "How it works" (3 steps) and one line of trust.
+ *  - Below: three student benefits, "How it works", a closing "Find my class" button (3 steps) and one line of trust.
  *
  * Search, results and the duplicate check live in components/landing/SchoolSearch.
  * Theme-aware through useTheme()/getDashboardTokens().
@@ -22,6 +22,8 @@ import SchoolSearch from '@/components/landing/SchoolSearch';
 import PasteClassLink from '@/components/landing/PasteClassLink';
 import HowItWorks from '@/components/landing/HowItWorks';
 import TypedHeadline from '@/components/landing/TypedHeadline';
+import StudentBenefits from '@/components/landing/StudentBenefits';
+import FindClassCta from '@/components/landing/FindClassCta';
 import ReceiptPreview from '@/components/landing/ReceiptPreview';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
@@ -64,6 +66,12 @@ export default function LandingPage() {
     setSetupMode(true);
     trackFunnel('landing_intent_setup');
     window.setTimeout(() => searchInputRef.current?.focus(), 50);
+  };
+
+  const focusSearch = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    trackFunnel('landing_cta_find_class');
+    window.setTimeout(() => searchInputRef.current?.focus({ preventScroll: true }), 450);
   };
 
   return (
@@ -124,7 +132,9 @@ export default function LandingPage() {
           </div>
         </div>
 
+        <StudentBenefits t={t} isLight={isLight} />
         <HowItWorks t={t} isLight={isLight} />
+        <FindClassCta t={t} isLight={isLight} onClick={focusSearch} />
       </main>
 
       <footer className="relative z-10 px-5 py-6 sm:px-8" style={{ borderTop: `1px solid ${t.cardBorder}` }}>

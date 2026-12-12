@@ -158,13 +158,13 @@ export default function SchoolSearch({
   const surface = isLight
     ? {
       background: '#FFFFFF',
-      border: `1px solid ${focused ? t.primary + '80' : 'rgba(15,7,3,0.12)'}`,
-      boxShadow: focused ? '0 14px 40px -16px rgba(255,104,3,0.40)' : '0 14px 36px -20px rgba(217,83,10,0.35)',
+      border: `1.5px solid ${focused ? t.primary : 'rgba(255,104,3,0.45)'}`,
+      boxShadow: focused ? '0 0 0 4px rgba(255,104,3,0.16), 0 18px 44px -16px rgba(255,104,3,0.45)' : '0 0 0 3px rgba(255,104,3,0.10), 0 18px 40px -18px rgba(217,83,10,0.45)',
     }
     : {
       background: 'rgba(26,14,9,0.88)',
       border: `1px solid ${focused ? t.primary + '70' : t.cardBorder}`,
-      boxShadow: focused ? '0 14px 40px -16px rgba(255,104,3,0.45)' : '0 12px 30px -18px rgba(0,0,0,0.6)',
+      boxShadow: focused ? '0 0 0 4px rgba(255,104,3,0.20), 0 18px 44px -16px rgba(255,104,3,0.5)' : '0 0 0 3px rgba(255,104,3,0.10), 0 14px 34px -18px rgba(0,0,0,0.65)',
     };
 
   const dropdown = isLight
@@ -175,6 +175,11 @@ export default function SchoolSearch({
     <div className="relative w-full">
       <style>{`.pvx-search-input::placeholder{color:${t.textTer};opacity:1}`}</style>
 
+      <p className="mb-2.5 flex items-center gap-2 text-sm font-bold" style={{ color: isLight ? '#9A3412' : t.primary }}>
+        <GraduationCap className="h-[18px] w-[18px]" aria-hidden />
+        Student? Start here
+      </p>
+
       <form
         role="search"
         onSubmit={(e) => {
@@ -184,7 +189,7 @@ export default function SchoolSearch({
           // Put the keyboard away so the results are visible on phones.
           inputRef.current?.blur();
         }}
-        className="flex items-center gap-1 rounded-[20px] p-1.5 pl-4 transition-shadow"
+        className="flex items-center gap-1 rounded-[22px] p-2 pl-4 transition-shadow"
         style={surface}
       >
         <Search className="w-5 h-5 shrink-0" style={{ color: focused ? t.primary : t.textTer }} aria-hidden />
@@ -195,18 +200,18 @@ export default function SchoolSearch({
           type="search"
           enterKeyHint="search"
           autoComplete="off"
-          placeholder="Search by name"
+          placeholder="Your school or org"
           value={query}
           onChange={(e) => runSearch(e.target.value)}
           onFocus={() => { setFocused(true); trackFunnel('landing_search_focus', {}, true); }}
           onBlur={() => setFocused(false)}
-          className="pvx-search-input min-w-0 flex-1 bg-transparent px-2 py-3.5 text-base outline-none"
+          className="pvx-search-input min-w-0 flex-1 bg-transparent px-2 py-4 text-base font-medium outline-none sm:text-lg"
           style={{ color: t.text, caretColor: t.primary }}
         />
         <button
           type="submit"
           disabled={searching}
-          className="h-12 shrink-0 rounded-2xl px-5 text-[15px] font-extrabold text-white disabled:opacity-70 sm:px-7"
+          className="h-[52px] shrink-0 rounded-2xl px-5 text-[15px] font-extrabold text-white disabled:opacity-70 sm:px-8 sm:text-base"
           style={{ background: '#C84A06' }}
         >
           {searching ? 'Searching…' : 'Search'}
@@ -221,6 +226,7 @@ export default function SchoolSearch({
 
       {!hasSearched && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: t.textTer }}>Popular</span>
           {QUICK_SCHOOLS.map((name) => (
             <button
               key={name}

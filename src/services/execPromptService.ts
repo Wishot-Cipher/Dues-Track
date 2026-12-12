@@ -49,7 +49,7 @@ export async function isExecPromptDismissed(orgId: string, memberId: string): Pr
   if (server?.ok && server.dismissed) return true;
   if (local) {
     // Older dismissal that only lives on this phone: copy it to the server.
-    if (server?.ok) void call('dismiss');
+    if (server?.ok) await call('dismiss');
     return true;
   }
   return false;
