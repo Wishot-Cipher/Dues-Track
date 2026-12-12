@@ -22,8 +22,6 @@ import SchoolSearch from '@/components/landing/SchoolSearch';
 import PasteClassLink from '@/components/landing/PasteClassLink';
 import HowItWorks from '@/components/landing/HowItWorks';
 import TypedHeadline from '@/components/landing/TypedHeadline';
-import StudentBenefits from '@/components/landing/StudentBenefits';
-import FindClassCta from '@/components/landing/FindClassCta';
 import ReceiptPreview from '@/components/landing/ReceiptPreview';
 import { useTheme, getDashboardTokens } from '@/hooks/useTheme';
 import { useSeo } from '@/hooks/useSeo';
@@ -68,12 +66,6 @@ export default function LandingPage() {
     window.setTimeout(() => searchInputRef.current?.focus(), 50);
   };
 
-  const focusSearch = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    trackFunnel('landing_cta_find_class');
-    window.setTimeout(() => searchInputRef.current?.focus({ preventScroll: true }), 450);
-  };
-
   return (
     <div className="relative min-h-screen overflow-x-hidden" style={{ minHeight: '100dvh', background: t.bg }}>
       {/* Soft ambient glows (static, no blur filters) */}
@@ -87,6 +79,18 @@ export default function LandingPage() {
           style={{ background: `radial-gradient(circle, ${t.primary} 0%, transparent 70%)`, opacity: isLight ? 0.07 : 0.08 }}
         />
       </div>
+
+      {/* Fine dot grid, faded toward the edges: texture without words */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[760px]"
+        style={{
+          backgroundImage: `radial-gradient(${isLight ? 'rgba(154,52,18,0.16)' : 'rgba(255,255,255,0.09)'} 1px, transparent 1.2px)`,
+          backgroundSize: '22px 22px',
+          WebkitMaskImage: 'radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 75%)',
+          maskImage: 'radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 75%)',
+        }}
+      />
 
       {/* Nav */}
       <nav className="relative z-20 mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8 sm:pt-7">
@@ -132,9 +136,7 @@ export default function LandingPage() {
           </div>
         </div>
 
-        <StudentBenefits t={t} isLight={isLight} />
         <HowItWorks t={t} isLight={isLight} />
-        <FindClassCta t={t} isLight={isLight} onClick={focusSearch} />
       </main>
 
       <footer className="relative z-10 px-5 py-6 sm:px-8" style={{ borderTop: `1px solid ${t.cardBorder}` }}>

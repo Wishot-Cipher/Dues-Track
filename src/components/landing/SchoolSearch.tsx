@@ -175,11 +175,6 @@ export default function SchoolSearch({
     <div className="relative w-full">
       <style>{`.pvx-search-input::placeholder{color:${t.textTer};opacity:1}`}</style>
 
-      <p className="mb-2.5 flex items-center gap-2 text-sm font-bold" style={{ color: isLight ? '#9A3412' : t.primary }}>
-        <GraduationCap className="h-[18px] w-[18px]" aria-hidden />
-        Student? Start here
-      </p>
-
       <form
         role="search"
         onSubmit={(e) => {
@@ -226,7 +221,6 @@ export default function SchoolSearch({
 
       {!hasSearched && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: t.textTer }}>Popular</span>
           {QUICK_SCHOOLS.map((name) => (
             <button
               key={name}
